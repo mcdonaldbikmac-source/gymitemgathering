@@ -30,6 +30,7 @@ const yt='https://www.youtube.com/'
 const channel=yt+'@JangbippalTV'
 const external='target="_blank" rel="noopener noreferrer"'
 const paths={
+ bag:'M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 0 1 8 0v4',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  barbell:'M2 12h2m16 0h2M4 8h3v8H4zM7 5h3v14H7zM14 5h3v14h-3zM17 8h3v8h-3zM10 12h4',
  squat:'M16 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 8l-5 6 9 1-2 6h4M11 9l4 2 5-2M2 7h7M4 5v4',
@@ -80,7 +81,7 @@ for(const p of items){
   if(!/^[a-z0-9]+$/.test(p.slug)||keys.has(p.slug)||url.origin!=='https://www.coupang.com'||!/^\/vp\/products\/\d+$/.test(url.pathname)||!url.searchParams.get('itemId')||p.videos.some(v=>! /^(?:watch\?v=[\w-]{11}(?:&t=\d+s)?|shorts\/[\w-]{11})$/.test(v[2])))throw Error(p.slug)
   if (p.other) {
     const other=new URL(p.other.url)
-    if(other.origin!==url.origin || other.pathname!==url.pathname || !/^\d+$/.test(other.searchParams.get('itemId')||''))throw Error('색상 옵션 주소 확인')
+    if(!p.other.button || !p.other.availability || other.origin!==url.origin || other.pathname!==url.pathname || !/^\d+$/.test(other.searchParams.get('itemId')||''))throw Error('색상 옵션 주소 확인')
   }
   if(!items.some(x=>x.slug===p.related && x!==p))throw Error('관련 제품 확인')
   keys.add(p.slug)
@@ -147,11 +148,18 @@ function choice(p){
 function article(p){
  const next=items.find(x=>x.slug===p.related)
  const aff=referral(p)
+ const offer=`href="${esc(aff||p.url)}" target="_blank" rel="${aff?'sponsored ':''}noopener noreferrer"`
  return `<article tabindex="-1" data-id="${p.slug}">
  <a class="back" data-nav href="${href()}">${icon('back')} 장비 목록</a>
  ${aff?'<p class="ad">'+notice+'</p>':''}
  <div class="product">
- <div class="portrait">${visual(p,true,true)}<div><b>${esc(p.product)}</b><small>${esc(p.option)}</small></div></div>
+ <div class="portrait">
+ ${visual(p,true,true)}
+ <div class="caption"><b>${esc(p.product)}</b><small>${esc(p.option)}</small></div>
+ <div class="purchase">
+ <a class="shop" ${offer} aria-label="제품 구경하기 · ${esc(p.product)} ${esc(p.option)} · 쿠팡 새 탭">${icon('bag')}<span>제품 구경하기</span><small>쿠팡 ${icon('out')}</small></a>
+ ${p.other?'<div class="variant"><small>'+esc(p.other.availability)+'</small><a href="'+esc(p.other.url)+'" '+external+'>'+esc(p.other.button)+' '+icon('out')+'</a></div>':''}
+ </div></div>
  <div class="story">
  <div class="byline"><span class="topic">${esc(p.activity)}</span>장비빨 구매 가이드</div>
  <h1>${esc(p.title)}</h1>
@@ -162,7 +170,7 @@ function article(p){
  <div class="tip"><img src="${asset('assets/coach.webp')}" width="62" height="62" alt="" loading="lazy"><div><b>조교의 한마디</b><p>${esc(p.note)}</p>${moment(p,2)}</div></div>
  <div class="source" id="product" tabindex="-1"><div><strong>${esc(p.product)}</strong><small>${esc(p.option)}${p.model?' · '+esc(p.model):''}</small>${p.difference?'<p class="option">'+esc(p.difference)+'</p>':''}</div>
  ${aff?'<span>'+notice+'</span>':''}
- <a href="${esc(aff||p.url)}" target="_blank" rel="${aff?'sponsored ':''}noopener noreferrer">${aff?'쿠팡에서 구성 확인하기':p.other?'라즈베리 상품 정보':'쿠팡 상품 정보'} ${icon('out')}</a>
+ <a ${offer}>${aff?'쿠팡에서 구성 확인하기':p.other?'라즈베리 상품 정보':'쿠팡 상품 정보'} ${icon('out')}</a>
  ${p.other?'<a class="other" href="'+esc(p.other.url)+'" '+external+'>'+esc(p.other.label)+' '+icon('out')+'</a>':''}</div>
  ${p.videos.length?'<section class="films" id="videos" tabindex="-1"><h2>'+play+' 영상으로 보기</h2>'+p.videos.map(([type,label,url])=>'<a href="'+esc(yt+url)+'" '+external+'><b>'+esc(type)+'</b><span>'+esc(label)+'</span>'+icon('out')+'</a>').join('')+'</section>':''}
  <section class="evidence"><h2>확인한 자료</h2>

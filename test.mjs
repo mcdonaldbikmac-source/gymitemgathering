@@ -47,6 +47,7 @@ try{
    titles.add(page.match(/<title>(.+?)<\/title>/)[1])
    if(!i){
      assert.equal((visible.match(/class="card"/g)||[]).length,items.length)
+     assert(!visible.includes('class="shop"'))
      assert.equal(schema['@graph'][2].itemListElement.length,items.length)
      assert(!/<article|class="lead"|class="source"|class="calc"|class="films"|class="hero"|굳이 살까/.test(visible))
      for(const item of items){
@@ -73,6 +74,13 @@ try{
      assert(visible.includes('href="'+p.reference.replaceAll('&','&amp;')+'"'))
      assert.equal(new URL(p.reference).protocol,'https:')
      assert(visible.includes(p.option)&&visible.includes(p.note))
+     const intro=visible.split('<div class="portrait">')[1].split('<div class="story">')[0]
+     assert(intro.indexOf(p.option)>=0&&intro.indexOf(p.option)<intro.indexOf('class="shop"'))
+     assert(intro.includes('<span>제품 구경하기</span>'))
+     assert(intro.includes('class="shop" href="'+p.url.replaceAll('&','&amp;')+'" target="_blank" rel="noopener noreferrer"'))
+     assert.equal((intro.match(/<a /g)||[]).length,p.other?2:1)
+     if(p.other)assert(intro.includes(p.other.url.replaceAll('&','&amp;'))&&intro.includes('블랙 650ml'))
+     assert(visible.split('id="product"')[1].includes('href="'+p.url.replaceAll('&','&amp;')+'"'))
      assert(visible.includes(p.check))
      if(p.extra)assert(visible.includes('class="supplement" href="https://www.youtube.com/'+p.videos[p.extra[1]][2]+'"'))
      for(const [q,a] of [...p.choices,...p.criteria])assert(visible.includes(q)&&visible.includes(a))
