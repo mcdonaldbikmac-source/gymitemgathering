@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {createServer} from 'node:http'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {pathToFileURL,fileURLToPath} from 'node:url'
+import {readFileSync as read, cpSync, mkdtempSync,rmSync,readdirSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const tmp=mkdtempSync(join(tmpdir(),'jbbtest'))
+const items=JSON.parse(read('products.json'))
+const url='https://fitness.example'
+const html=path=>read(join(tmp,'dist',path),'utf8')
+const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
+let server
+try{
+ for(const file of ['build.mjs','serve.mjs','assets','vercel.json','client.js','products.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ run({SITE_URL:url,VERCEL_ENV:'preview'})
+ assert(html('index.html').includes('noindex'))
+ assert(!html('sitemap.xml').includes(url))
+ run({SITE_URL:url,VERCEL_ENV:'production',NAVER_SITE_VERIFICATION:'example'})
+ const allAssets=readdirSync(join(tmp,'dist/assets'))
+ let total=0
+ for(const name of allAssets){
+   assert.match(name,/\.[a-f0-9]{14}\./)
+   const bytes=read(join(tmp,'dist/assets',name))
+   total+=name.endsWith('webp')?bytes.length:gzipSync(bytes).length
+ }
+ assert(total+gzipSync(html('index.html')).length<170000,'첫 화면 용량 예산 초과')
+ console.log('첫 화면 상한 추정값',total+gzipSync(html('index.html')).length,'바이트, 기본 아이콘 별도')
+ const routes=['/',...items.map(x=>'/gear/'+x.slug+'/')]
+ const titles=new Set()
+ for(const [i,path] of routes.entries()){
+   const page=html(path+'index.html')
+   const visible=page.split('<template')[0]
+   const schema=JSON.parse(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
+   assert.equal(schema['@graph'][0]['@type'],i?'Article':'Organization')
+   assert(!page.includes('noindex')&&page.includes('naver-site-verification'))
+   assert(page.includes('rel="canonical" href="'+url+path+'"'))
+   assert(html('sitemap.xml').includes('<loc>'+url+path+'</loc>'))
+   titles.add(page.match(/<title>(.+?)<\/title>/)[1])
+   if(i){
+     const p=items[i-1]
+     assert(visible.includes(p.title)&&visible.includes(p.summary)&&visible.includes(p.product))
+     assert(visible.includes(p.url.replaceAll('&','&amp;')))
+     assert.equal((visible.match(/youtube.com\/(?:watch|shorts)/g)||[]).length,p.videos.length)
+   }
+   assert.equal((visible.match(/<h1[ >]/g)||[]).length,1)
+   for(const match of page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assert(allAssets.includes(match[1].slice(8)))
+   assert(!/(?:src="https?:|<iframe|<video|<audio|link\.coupang\.com|COUPANG_|\/Users\/|localhost|mmUggAODa44|XWm1WBPB7cA|OWZQXxe_Moo)/.test(page))
+ }
+ assert.equal(titles.size,routes.length)
+ assert(!/\b(fetch|XMLHttpRequest|WebSocket|setInterval|sendBeacon)\b/.test(html('assets/'+allAssets.find(x=>x.endsWith('.js')))))
+ assert(!/@import|url\(/.test(html('assets/'+allAssets.find(x=>x.endsWith('.css')))))
+ const {handler}=await import(pathToFileURL(join(tmp,'serve.mjs')))
+ server=createServer(handler)
+ await new Promise(done=>server.listen(0,'127.0.0.1',done))
+ const get=(path,headers)=>fetch('http://127.0.0.1:'+server.address().port+path,{headers})
+ let first=0
+ for(const path of [...routes,...allAssets.map(x=>'/assets/'+x),'/favicon.ico','/sitemap.xml','/robots.txt']){
+   const res=await get(path)
+   assert.equal(res.status,200)
+   if(path==='/'||path.startsWith('/assets/')||path==='/favicon.ico')first+=Number(res.headers.get('content-length'))
+   assert(res.headers.get('cache-control').includes(path.startsWith('/assets/')?'immutable':'must-revalidate'))
+   await res.arrayBuffer()
+   const next=await get(path,{'if-none-match':res.headers.get('etag')})
+   assert.equal(next.status,304)
+   assert.equal((await next.arrayBuffer()).byteLength,0)
+ }
+ console.log('첫 방문 본문 합계',first,'바이트, 아이콘 포함. 변경 없는 재검증 응답 본문 0바이트')
+ assert.equal((await get('/not_here/')).status,404)
+ run({VERCEL_PROJECT_PRODUCTION_URL:'fitness.example',VERCEL_ENV:'production'})
+ assert(html('robots.txt').includes(url+'/sitemap.xml'))
+ assert.throws(()=>run({SITE_URL:url,WEB_OFFERS:'{"ankle":{}}'}))
+ run()
+ assert(html('index.html').includes('noindex'))
+ run({},['--preview'])
+ const preview=read(join(tmp,'preview.html'),'utf8')
+ assert(!preview.includes('/assets/'))
+ assert(preview.includes('data:image/webp;base64,'))
+ console.log('모든 검사 통과')
+}finally{
+ server?.close()
+ rmSync(tmp,{recursive:true,force:true})
+}
