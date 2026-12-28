@@ -29,6 +29,7 @@ h1{font-weight:800;letter-spacing:-.045em;line-height:1.35;font-size:30px}
 .art[data-category="케이블"]{background:#c9f0e5}
 .art[data-category="바벨"]{background:#ffe49f}
 .art[data-category="셰이커"]{background:#e2f1c4}
+.art[data-category="식품"]{background:#ffe0ba}
 .art[data-category="밴드"]{background:#eedfff}
 .art[data-category="머신"]{background:#d7e8ff}
 .art[data-category="수납"]{background:#ffdcc7}
@@ -354,3 +355,5 @@ nav .card{display:flex;flex-direction:column;align-items:stretch;min-width:0;bac
 @media(min-width:721px) and (max-height:660px){
  .enhanced .portrait .gallery img,.enhanced .portrait .gallery .cutout{height:58%;top:10%}
 }
+
+.portrait .optionNotice{color:var(--n);font-size:13px;font-weight:650;margin-top:4px}

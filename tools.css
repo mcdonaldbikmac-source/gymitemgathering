@@ -1,0 +1,15 @@
+.decision-tools fieldset{min-width:0;margin:16px 0 12px;padding:0;border:0;color:var(--n)}
+.decision-tools legend{padding:0;font-size:16px;font-weight:750;line-height:1.45}
+.decision-tools fieldset>div{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.decision-tools label{display:grid;align-content:end;gap:4px;min-width:0;flex:1 1 155px;font-size:14px;font-weight:650}
+.decision-tools :is(input,select){box-sizing:border-box;min-width:0;width:100%;min-height:44px;border:1px solid #7b889f;border-radius:7px;background:white;color:var(--n);font:inherit;font-size:16px;padding:7px 10px}
+.decision-tools input:disabled{background:#edf0f5;color:#56647a;opacity:1}
+.decision-tools input[aria-invalid=true]{border:2px solid #a33120}
+.decision-tools output{display:block;border-left:4px solid var(--y);padding-left:10px;color:var(--blue);font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
+.decision-tools small{display:block;margin-top:7px;color:#46566e;font-size:14px;line-height:1.5}
+#tool,#product,#videos{scroll-margin-top:85px}
+.decision-tools,.measured{margin-top:20px;padding:16px 20px;background:#f5f7fb;border-radius:14px}
+.decision-tools fieldset{margin:0}
+.also .related+.related{margin-top:12px}
+.evidence>small{display:block;color:var(--muted);margin-top:10px}
+@media(max-width:440px){.decision-tools{padding:14px}.jumps{flex-wrap:wrap}}

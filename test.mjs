@@ -1,3 +1,4 @@
+import './test-signals.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createServer} from 'node:http'
@@ -16,14 +17,23 @@ const html=path=>read(join(tmp,'dist',path),'utf8')
 const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
 let server
 try{
- for(const file of ['build.mjs','serve.mjs','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ for(const file of ['build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
+ const guides=JSON.parse(read('guides.json')), pending=items.filter(p=>!JSON.parse(read('editorial.json'))[p.slug])
+ if(pending.length){
+   assert.throws(()=>run({SITE_URL:url}),/미발행/)
+   for(const p of pending)assert(!html('gear/'+p.slug+'/index.html').includes('첫 발행'))
+   execFileSync(process.execPath,['editorial.mjs','--publish',...pending.map(p=>p.slug)],{cwd:tmp})
+ }
+ const dates=JSON.parse(read(join(tmp,'editorial.json')))
  run({SITE_URL:url,VERCEL_ENV:'production',NAVER_SITE_VERIFICATION:'example'})
  const allAssets=readdirSync(join(tmp,'dist/assets'))
  const photos=allAssets.filter(name=>name.includes('Photo.'))
- assert.equal(photos.length,items.length)
+ const drawingOnly=p=>p.imageMode==='illustration'
+ for(const item of items)assert.equal(Boolean(item.photoAlt),!drawingOnly(item))
+ assert.equal(photos.length,items.filter(p=>!drawingOnly(p)).length)
  const photoSizes=photos.map(name=>read(join(tmp,'dist/assets',name)).length)
  assert(Math.max(...photoSizes)<60000)
  console.log(photos.length,'개 선택 로드 사진, 최대',Math.max(...photoSizes),'바이트')
@@ -73,6 +83,11 @@ try{
    assert(!page.includes('noindex')&&page.includes('naver-site-verification'))
    assert(page.includes('rel="canonical" href="'+url+path+'"'))
    assert(html('sitemap.xml').includes('<loc>'+url+path+'</loc>'))
+   const key=i?items[i-1].slug:'home'
+   assert(html('sitemap.xml').includes('<loc>'+url+path+'</loc><lastmod>'+dates[key].dateModified+'</lastmod>'))
+   const state=JSON.parse(page.split('id="routes" type="application/json">')[1].split('</script>')[0]).find(x=>x.slug===(i?key:''))
+   assert.equal(state.dates.dateModified,dates[key].dateModified)
+   assert.equal(state.dates.datePublished,dates[key].datePublished)
    assert.equal((page.match(/rel="canonical"/g)||[]).length,1)
    assert(page.includes('property="og:url" content="'+url+path+'"'))
    descriptions.add(page.match(/<meta name="description" content="([^"]+)"/)[1])
@@ -86,8 +101,12 @@ try{
      assert(!/<article|class="lead"|class="source"|class="calc"|class="films"|class="hero"|굳이 살까/.test(visible))
      for(const item of items){
        const photo=photos.find(name=>name.startsWith(item.slug+'Photo.'))
-       assert(photo&&visible.split('data-slug="'+item.slug+'"')[1].split('</a>')[0].includes('data-hover="/assets/'+photo+'"'))
-       assert(html('gear/'+item.slug+'/index.html').includes('data-photo="/assets/'+photo+'"'))
+       if(drawingOnly(item)){
+         assert(!photo&&!visible.split('data-slug="'+item.slug+'"')[1].split('</a>')[0].includes('data-hover='))
+       }else{
+         assert(photo&&visible.split('data-slug="'+item.slug+'"')[1].split('</a>')[0].includes('data-hover="/assets/'+photo+'"'))
+         assert(html('gear/'+item.slug+'/index.html').includes('data-photo="/assets/'+photo+'"'))
+       }
        const card=visible.split('data-slug="'+item.slug+'"')[1].split('>')[0]
        assert(card.includes(item.episode+'화 EP.'+String(item.episode).padStart(2,'0')),'회차 검색어 누락')
        assert(visible.includes('href="/gear/'+item.slug+'/"'))
@@ -104,23 +123,30 @@ try{
      assert(visible.includes('class="back"'))
      assert.equal((visible.match(/<article /g)||[]).length,1)
      const p=items[i-1]
+     const description=guides[p.slug].description||p.description
      if(p===ankle)checkAnkle(visible)
      assert(visible.includes('<h1>'+p.title+'</h1>'))
-     assert(visible.includes('<title>'+p.title+' | 장비빨</title>'))
+     assert(visible.includes('<title>'+guides[p.slug].title+' | 장비빨</title>'))
      assert(visible.includes('<p class="lead">'+p.summary+'</p>'))
      assert(visible.includes('alt="'+p.alt+'"'))
-     assert(visible.includes('name="description" content="'+p.description+'"'))
-     assert(visible.includes('property="og:description" content="'+p.description+'"'))
+     assert(visible.includes('name="description" content="'+description+'"'))
+     assert(visible.includes('property="og:description" content="'+description+'"'))
      assert(visible.includes('href="'+p.reference.replaceAll('&','&amp;')+'"'))
      assert.equal(new URL(p.reference).protocol,'https:')
      assert(visible.includes(p.option)&&visible.includes(p.note))
      const intro=visible.split('<div class="portrait">')[1].split('<div class="story">')[0]
      assert(intro.includes('data-category="'+p.category+'"'))
-     assert(intro.includes('data-view="drawing" aria-pressed="true"'))
-     assert(intro.includes('data-view="photo" aria-pressed="false"'))
-     assert(intro.includes('data-photo="/assets/'+p.slug+'Photo.'))
-     assert(intro.includes(p.photoAlt))
-     assert(intro.indexOf('alt="'+p.alt+'"')<intro.indexOf('data-photo='))
+     if(p.optionNotice)assert(intro.includes(p.optionNotice)&&intro.indexOf(p.optionNotice)<intro.indexOf('class="shop"'))
+     if(drawingOnly(p)){
+       assert(!/data-view=|data-photo=|class="cutout"/.test(intro))
+       assert(intro.includes('alt="'+p.alt+'"'))
+     }else{
+       assert(intro.includes('data-view="drawing" aria-pressed="true"'))
+       assert(intro.includes('data-view="photo" aria-pressed="false"'))
+       assert(intro.includes('data-photo="/assets/'+p.slug+'Photo.'))
+       assert(intro.includes(p.photoAlt))
+       assert(intro.indexOf('alt="'+p.alt+'"')<intro.indexOf('data-photo='))
+     }
      assert(intro.indexOf(p.option)>=0&&intro.indexOf(p.option)<intro.indexOf('class="shop"'))
      assert(intro.includes('<span>제품 구경하기</span>'))
      const keys=p.other?[p.slug,'shakerBlack']:[p.slug]
@@ -143,9 +169,21 @@ try{
      const meta=schema['@graph'][0]
      assert.equal(meta.mainEntityOfPage,url+path)
      assert.equal(meta.headline,p.title)
-     assert.equal(meta.description,p.description)
+     assert.equal(meta.description,description)
      assert.equal(meta.about.name,p.product)
-     assert.equal(meta.dateModified,p.checked)
+     assert.equal(meta.dateModified,dates[p.slug].dateModified)
+     assert.equal(meta.datePublished,dates[p.slug].datePublished)
+     assert(visible.includes('datetime="'+p.checked+'"'))
+     assert(visible.includes('첫 발행'))
+     assert.equal((visible.match(/data-nosnippet/g)||[]).length,2)
+     const guide=guides[p.slug]
+     const criteria=visible.split('<div class="criteria">')[1].split('</section>')
+     assert.equal((visible.match(/class="supplement"/g)||[]).length,guide.shorts.length)
+     for(const [i,j] of guide.shorts)assert(criteria[i].includes('class="supplement" href="https://www.youtube.com/'+p.videos[j][2]+'"'))
+     assert.equal(visible.includes('id="tool"'),!!guide.example||p.slug==='ankle')
+     if(guide.example)assert(visible.includes(guide.example))
+     assert.equal(visible.includes('class="measured"'),!!JSON.parse(read('measurements.json'))[p.slug])
+     assert(visible.includes('href="/gear/'+guide.more[0]+'/"'))
      assert.equal(schema['@graph'][1].itemListElement[1].item,url+path)
      const scenes=Array.from(visible.matchAll(/class="moment" href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'))
      assert.deepEqual(scenes,p.chapters.map(([seconds])=>'https://www.youtube.com/'+p.videos[0][2]+'&t='+seconds+'s'))
@@ -176,6 +214,16 @@ try{
    assert.equal((visible.match(/<h1[ >]/g)||[]).length,1)
    for(const match of page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assert(allAssets.includes(match[1].slice(8)))
    assert(!/(?:src="https?:|<iframe|<video|<audio|www\.coupang\.com|COUPANG_|\/Users\/|localhost)/.test(page))
+ }
+ for(const start of items){
+   const seen=new Set([start.slug])
+   for(const slug of seen){
+     const page=html('gear/'+slug+'/index.html').split('<nav class="also"')[1].split('</nav>')[0]
+     const out=[...page.matchAll(/href="\/gear\/(\w+)\/"/g)].map(m=>m[1])
+     assert(out.length>=2&&!out.includes(slug)&&out.length===new Set(out).size)
+     for(const dest of out)seen.add(dest)
+   }
+   assert.equal(seen.size,items.length)
  }
  assert.equal(titles.size,routes.length)
  assert.equal(descriptions.size,routes.length)
@@ -226,6 +274,20 @@ try{
  assert(!preview.includes('www.coupang.com'))
  for(const offer of Object.values(offers))assert(preview.includes(offer.shortenUrl))
  assert(preview.includes('data:image/webp;base64,'))
+ const set=(f,d)=>write(join(tmp,f+'.json'),JSON.stringify(d))
+ const before=read(join(tmp,'editorial.json'),'utf8')
+ set('products',items.map(p=>({...p,checked:'2025-01-01'})))
+ run({SITE_URL:url})
+ assert.equal(read(join(tmp,'editorial.json'),'utf8'),before)
+ assert(html('gear/pad/index.html').includes('dateModified":"'+dates.pad.dateModified))
+ set('guides',{...guides,pad:{...guides.pad,title:'제목 변경 검사'}})
+ assert.throws(()=>run(),/본문 변경일/)
+ set('guides',{...guides,pad:{...guides.pad,shorts:[[1,1],[1,1]]}})
+ assert.throws(()=>run(),/문단별 쇼츠/)
+ set('guides',guides)
+ set('measurements',{pad:{date:'2026-12-28',option:'다른 옵션'}})
+ assert.throws(()=>run(),/실측 근거/)
+ console.log('문단별 쇼츠와 제품 간 이동, 날짜 분리와 실측 오류 차단 통과')
  console.log('모든 검사 통과')
 }finally{
  server?.close()

@@ -28,10 +28,13 @@
  let cat='전체',lastCard,homeY=0
  function filter(){
    const raw=input.value.trim()
-   const words=/^0?[1-9](화)?$/.test(raw)?[parseInt(raw,10)+'화']:raw.split(/\s+/).map(clean)
+   const episode=/^(?:ep\.?\s*)?0*([1-9]\d*)(?:화)?$/i.exec(raw)
+   const byEpisode=episode&&(/[a-z화]/i.test(raw)||episode[1].length===1||cards.some(a=>a.dataset.episode===episode[1]))
+   const words=raw.split(/\s+/).map(clean)
    let count=0
    cards.forEach((a,i)=>{
-     a.hidden=(cat!=='전체'&&!a.dataset.filters.split('|').includes(cat))||!words.every(w=>index[i].includes(w))
+     const match=byEpisode ? a.dataset.episode===episode[1] : words.every(w=>index[i].includes(w))
+     a.hidden=(cat!=='전체'&&!a.dataset.filters.split('|').includes(cat))||!match
      if(!a.hidden)count++
    })
    home.querySelector('#total').textContent=count
@@ -60,7 +63,7 @@
    const org={'@type':'Organization',name:'장비빨',url:routes[0].canonical,sameAs:[$('.channel').href]}
    const card=cards.find(a=>a.dataset.slug===r.slug)
    schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':card?[
-     {'@type':'Article',headline:$('h1').textContent,description:r.description,image:r.image,author:org,inLanguage:'ko-KR',mainEntityOfPage:r.canonical,about:{'@type':'Thing',name:card.dataset.name},citation:[$('.reference').href,...[...document.querySelectorAll('.films a')].map(a=>a.href)],dateModified:$('.evidence time').dateTime},
+     {'@type':'Article',headline:$('h1').textContent,description:r.description,image:r.image,author:org,inLanguage:'ko-KR',mainEntityOfPage:r.canonical,about:{'@type':'Thing',name:card.dataset.name},citation:[$('.reference').href,...[...document.querySelectorAll('.films a')].map(a=>a.href)],...r.dates},
      {'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'장비빨',item:org.url},{'@type':'ListItem',position:2,name:card.querySelector('strong').textContent,item:r.canonical}]}
    ]:[org,{'@type':'WebSite',name:'장비빨',url:org.url,inLanguage:'ko-KR'},{'@type':'ItemList',itemListElement:cards.map((a,i)=>({'@type':'ListItem',position:i+1,url:a.href,name:a.dataset.name}))}]})
  }
@@ -71,11 +74,13 @@
    const gallery=target.querySelector('.gallery')
    if(gallery)changeView(gallery,false)
    main.replaceChildren(target)
+   window.initGearTools(main)
    updateMeta(r)
    if(!r.slug)filter()
    window.scrollTo(0,r.slug?0:homeY)
    const focus=r.slug?target:lastCard&&!lastCard.hidden?lastCard:$('#catalog-title')
    focus.focus({preventScroll:true})
+   if(!offline&&r.slug&&['#tool','#product','#videos'].includes(location.hash))go($(location.hash))
  }
  function restore(){
    const key=offline?location.hash||'#home':location.pathname
@@ -143,9 +148,8 @@
    const jump=e.target.closest('[data-jump]')
    if(jump){
      e.preventDefault()
-     const section=$('.'+jump.dataset.jump)
-     section.focus({preventScroll:true})
-     section.scrollIntoView({block:'start'})
+     if(!offline&&location.hash!==jump.hash)history.pushState(null,'',jump.hash)
+     go($(jump.hash))
      return
    }
    const a=e.target.closest('a[data-nav]')
@@ -161,6 +165,12 @@
    show(r)
  })
  $('#up').onclick=e=>{e.preventDefault();window.scrollTo(0,0)}
+ function go(section){
+   if(!section)return
+   section.focus({preventScroll:true})
+   section.scrollIntoView({block:'start'})
+ }
+ window.initGearTools(main)
  document.documentElement.classList.add('enhanced')
  if(offline&&location.hash)restore()
 })()
