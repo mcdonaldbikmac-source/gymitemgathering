@@ -16,7 +16,7 @@ let server
 try{
  for(const file of ['build.mjs','serve.mjs','assets','vercel.json','client.js','products.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
- assert(html('index.html').includes('noindex'))
+ for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
  run({SITE_URL:url,VERCEL_ENV:'production',NAVER_SITE_VERIFICATION:'example'})
  const allAssets=readdirSync(join(tmp,'dist/assets'))
@@ -29,7 +29,10 @@ try{
  assert(total+gzipSync(html('index.html')).length<170000,'첫 화면 용량 예산 초과')
  console.log('첫 화면 상한 추정값',total+gzipSync(html('index.html')).length,'바이트, 기본 아이콘 별도')
  const routes=['/',...items.map(x=>'/gear/'+x.slug+'/')]
- const titles=new Set(),videoIds=new Set()
+ const titles=new Set(),videoIds=new Set(),descriptions=new Set()
+ let moments=0
+ assert.equal((html('sitemap.xml').match(/<loc>/g)||[]).length,routes.length)
+ assert.equal(new Set(items.map(p=>p.slug)).size,items.length)
  for(const [i,path] of routes.entries()){
    const page=html(path+'index.html')
    const visible=page.split('<template')[0]
@@ -38,14 +41,60 @@ try{
    assert(!page.includes('noindex')&&page.includes('naver-site-verification'))
    assert(page.includes('rel="canonical" href="'+url+path+'"'))
    assert(html('sitemap.xml').includes('<loc>'+url+path+'</loc>'))
+   assert.equal((page.match(/rel="canonical"/g)||[]).length,1)
+   assert(page.includes('property="og:url" content="'+url+path+'"'))
+   descriptions.add(page.match(/<meta name="description" content="([^"]+)"/)[1])
    titles.add(page.match(/<title>(.+?)<\/title>/)[1])
+   if(!i){
+     assert.equal((visible.match(/class="card"/g)||[]).length,items.length)
+     assert.equal(schema['@graph'][2].itemListElement.length,items.length)
+     assert(!/<article|class="lead"|class="source"|class="calc"|class="films"|class="hero"|굳이 살까/.test(visible))
+     for(const item of items){
+       assert(visible.includes('href="/gear/'+item.slug+'/"'))
+       assert(!visible.includes(item.summary))
+
+       assert(visible.includes('<span>'+item.activity+' '))
+       assert(visible.includes('data-filters="'+[...item.groups,...item.moves].join('|')+'"'))
+       for(const name of [...item.groups,...item.moves])assert(visible.includes('data-filter="'+name+'"'))
+       for(const name of item.moves)assert(visible.includes('<option>'+name+'</option>'))
+     }
+   }
    if(i){
+     assert(!visible.includes('class="card"'))
+     assert(visible.includes('class="back"'))
+     assert.equal((visible.match(/<article /g)||[]).length,1)
      const p=items[i-1]
+     assert(visible.includes('<h1>'+p.title+'</h1>'))
+     assert(visible.includes('<title>'+p.title+' | 장비빨</title>'))
+     assert(visible.includes('<p class="lead">'+p.summary+'</p>'))
+     assert(visible.includes('alt="'+p.alt+'"'))
+     assert(visible.includes('name="description" content="'+p.description+'"'))
+     assert(visible.includes('property="og:description" content="'+p.description+'"'))
+     assert(visible.includes('href="'+p.reference.replaceAll('&','&amp;')+'"'))
+     assert.equal(new URL(p.reference).protocol,'https:')
+     assert(visible.includes(p.option)&&visible.includes(p.note))
+     assert(visible.includes(p.check))
+     if(p.extra)assert(visible.includes('class="supplement" href="https://www.youtube.com/'+p.videos[p.extra[1]][2]+'"'))
+     for(const [q,a] of [...p.choices,...p.criteria])assert(visible.includes(q)&&visible.includes(a))
+     const meta=schema['@graph'][0]
+     assert.equal(meta.mainEntityOfPage,url+path)
+     assert.equal(meta.headline,p.title)
+     assert.equal(meta.description,p.description)
+     assert.equal(meta.about.name,p.product)
+     assert.equal(meta.dateModified,p.checked)
+     assert.equal(schema['@graph'][1].itemListElement[1].item,url+path)
+     const scenes=Array.from(visible.matchAll(/class="moment" href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'))
+     assert.deepEqual(scenes,p.chapters.map(([seconds])=>'https://www.youtube.com/'+p.videos[0][2]+'&t='+seconds+'s'))
+     assert.equal(scenes.length,p.videos.length?3:0)
+     moments+=scenes.length
+     const embedded=html('index.html').split('<template id="'+p.slug+'">')[1]
+     if(embedded)assert.equal(embedded.split('</template>')[0].trim(),visible.split('<main class="wrap">')[1].split('</main>')[0].trim())
+     assert(gzipSync(page).length<13000,'상세 HTML 용량 초과')
      assert(visible.includes(p.title)&&visible.includes(p.summary)&&visible.includes(p.product))
      assert(visible.includes(p.url.replaceAll('&','&amp;')))
      const linked=Array.from(visible.matchAll(/<a href="https:\/\/www\.youtube\.com\/((?:watch|shorts)[^"]*)"/g),m=>m[1].replaceAll('&amp;','&'))
      assert.deepEqual(linked,p.videos.map(v=>v[2]))
-     assert.deepEqual(schema['@graph'][0].citation,linked.map(v=>'https://www.youtube.com/'+v))
+     assert.deepEqual(schema['@graph'][0].citation,[p.reference,...linked.map(v=>'https://www.youtube.com/'+v)])
      for(const link of linked){
        const id=link.replace(/^watch\?v=|^shorts\//,'').split('&')[0]
        assert(!videoIds.has(id),'중복 영상 '+id)
@@ -65,6 +114,8 @@ try{
    assert(!/(?:src="https?:|<iframe|<video|<audio|link\.coupang\.com|COUPANG_|\/Users\/|localhost|mmUggAODa44|XWm1WBPB7cA|OWZQXxe_Moo)/.test(page))
  }
  assert.equal(titles.size,routes.length)
+ assert.equal(descriptions.size,routes.length)
+ console.log(routes.length,'개 고유 주소와 검색 설명, 장면',moments,'개 확인')
  console.log(items.length,'개 제품, 고유 영상',videoIds.size,'편 검사 완료')
  assert(!/\b(fetch|XMLHttpRequest|WebSocket|setInterval|sendBeacon)\b/.test(html('assets/'+allAssets.find(x=>x.endsWith('.js')))))
  assert(!/@import|url\(/.test(html('assets/'+allAssets.find(x=>x.endsWith('.css')))))
@@ -89,7 +140,7 @@ try{
  assert(html('robots.txt').includes(url+'/sitemap.xml'))
  assert.throws(()=>run({SITE_URL:url,WEB_OFFERS:'{"ankle":{}}'}))
  run()
- assert(html('index.html').includes('noindex'))
+ for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  run({},['--preview'])
  const preview=read(join(tmp,'preview.html'),'utf8')
  assert(!preview.includes('/assets/'))

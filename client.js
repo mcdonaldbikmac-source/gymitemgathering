@@ -1,141 +1,103 @@
 (()=>{
  const $=q=>document.querySelector(q)
- const all=q=>[...document.querySelectorAll(q)]
- const root=document.documentElement
  const routes=JSON.parse($('#routes').textContent)
  const offline=routes[0].href==='#home'
- const mobile=matchMedia('(max-width: 800px)')
- const slot=$('#slot'), first=$('article'), cards=all('nav a')
- const pages=new Map([[first.dataset.id,first]])
- for(const t of all('template'))pages.set(t.id,t.content.firstElementChild)
- const home=routes[1].slug
- let current=root.classList.contains('home')?'':first.dataset.id
- function heading(node,level){
-   if(node.localName===level)return
-   const next=document.createElement(level)
-   next.className=node.className
-   next.innerHTML=node.innerHTML
-   node.replaceWith(next)
+ const main=$('main'), input=$('input')
+ const first=main.firstElementChild
+ const pages=new Map([[first.dataset.id||'',first]])
+ for(const t of document.querySelectorAll('template'))pages.set(t.id==='home'?'':t.id,t.content.firstElementChild)
+ const home=pages.get(''), cards=[...home.querySelectorAll('.card')]
+ const buttons=[...home.querySelectorAll('[data-filter]')], select=home.querySelector('select')
+ const clean=s=>s.normalize('NFC').toLowerCase().replace(/\s/g,'')
+ const index=cards.map(a=>clean(a.dataset.search))
+ let cat='전체',lastCard,homeY=0
+ function filter(){
+   const raw=input.value.trim()
+   const words=/^0?[1-9](화)?$/.test(raw)?[parseInt(raw,10)+'화']:raw.split(/\s+/).map(clean)
+   let count=0
+   cards.forEach((a,i)=>{
+     a.hidden=(cat!=='전체'&&!a.dataset.filters.split('|').includes(cat))||!words.every(w=>index[i].includes(w))
+     if(!a.hidden)count++
+   })
+   home.querySelector('#total').textContent=count
+   home.querySelector('#selection').textContent=cat!=='전체'?cat:raw?'검색 결과':'전체 장비'
+   select.value=[...select.options].some(o=>o.value===cat)?cat:''
+   home.querySelector('#announce').textContent=count+'개 장비'
+   home.querySelector('#empty').hidden=count>0
+   buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===cat))
  }
- function show(r,scroll=true){
-   const id=r.slug||home
-   const page=pages.get(id)
-   if(!page)return
-   current=r.slug
-   root.classList.toggle('home',!current)
-   root.classList.toggle('detail',!!current)
-   heading($('.slogan'),current?'div':'h1')
-   slot.replaceChildren(page)
-   heading($('.headline'),current?'h1':'h2')
-   $('.balloon').textContent=r.line
-   for(const a of cards){
-     if(a.dataset.slug===id)a.setAttribute('aria-current',current?'page':'true')
-     else a.removeAttribute('aria-current')
-   }
+ input.oninput=filter
+ buttons.forEach(b=>b.onclick=()=>{cat=cat===b.dataset.filter?'전체':b.dataset.filter;filter()})
+ select.onchange=()=>{cat=select.value||'전체';filter()}
+ home.querySelector('.reset').onclick=clear
+ function clear(){input.value='';cat='전체';filter()}
+ home.querySelector('#empty button').onclick=()=>{clear();input.focus()}
+ function updateMeta(r){
    document.title=r.title
-   for(const [query,value] of Object.entries({'[name=description]':r.description,'[property="og:description"]':r.description,'[property="og:title"]':r.title,'[property="og:url"]':r.canonical,'[property="og:image"]':r.image,'[property="og:type"]':current?'article':'website'})){
+   for(const [query,value] of Object.entries({'[name=description]':r.description,'[property="og:description"]':r.description,'[property="og:title"]':r.title,'[property="og:url"]':r.canonical,'[property="og:image"]':r.image,'[property="og:image:alt"]':r.imageAlt,'[property="og:type"]':r.slug?'article':'website'})){
      const meta=$(query)
      if(meta)meta.content=value
    }
    const canonical=$('link[rel=canonical]')
    if(canonical)canonical.href=r.canonical
    const schema=$('script[type="application/ld+json"]')
-   if(schema){
-     const org={'@type':'Organization',name:'장비빨',url:routes[0].canonical,sameAs:[$('.channel').href]}
-     schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':current?[
-       {'@type':'Article',headline:$('.headline').textContent,description:r.description,image:r.image,author:org,inLanguage:'ko-KR',mainEntityOfPage:r.canonical,about:{'@type':'Thing',name:$('.source strong').textContent},citation:all('.films a').map(a=>a.href)},
-       {'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'장비빨',item:org.url},{'@type':'ListItem',position:2,name:$('nav [aria-current] strong').textContent,item:r.canonical}]}
-     ]:[org,{'@type':'WebSite',name:'장비빨',url:org.url,inLanguage:'ko-KR'},{'@type':'ItemList',itemListElement:cards.map((a,i)=>({'@type':'ListItem',position:i+1,url:a.href,name:a.dataset.name}))}]})
-   }
-   if(scroll){
-     if(mobile.matches||!current)window.scrollTo(0,0)
-     else if(page.getBoundingClientRect().top<0)page.scrollIntoView({block:'start'})
-     if(!mobile.matches){
-       const nav=$('aside'),card=$('nav [aria-current]')
-       if(!current)nav.scrollTop=0
-       else if(card.offsetTop<nav.scrollTop||card.offsetTop+card.offsetHeight>nav.scrollTop+nav.clientHeight)
-         nav.scrollTop=Math.max(0,card.offsetTop-80)
-     }
-     if(current)page.focus({preventScroll:true})
-     else $('.brand').focus({preventScroll:true})
-   }
+   if(!schema)return
+   const org={'@type':'Organization',name:'장비빨',url:routes[0].canonical,sameAs:[$('.channel').href]}
+   const card=cards.find(a=>a.dataset.slug===r.slug)
+   schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':card?[
+     {'@type':'Article',headline:$('h1').textContent,description:r.description,image:r.image,author:org,inLanguage:'ko-KR',mainEntityOfPage:r.canonical,about:{'@type':'Thing',name:card.dataset.name},citation:[$('.reference').href,...[...document.querySelectorAll('.films a')].map(a=>a.href)],dateModified:$('.evidence time').dateTime},
+     {'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'장비빨',item:org.url},{'@type':'ListItem',position:2,name:card.querySelector('strong').textContent,item:r.canonical}]}
+   ]:[org,{'@type':'WebSite',name:'장비빨',url:org.url,inLanguage:'ko-KR'},{'@type':'ItemList',itemListElement:cards.map((a,i)=>({'@type':'ListItem',position:i+1,url:a.href,name:a.dataset.name}))}]})
  }
- function navigate(r,replace=false){
-   if(current!==r.slug)history[replace?'replaceState':'pushState'](null,'',r.href)
-   show(r,!replace)
+ function show(r){
+   const target=pages.get(r.slug)
+   if(!target)return
+   document.documentElement.className=(r.slug?'detail':'home')+' enhanced'
+   main.replaceChildren(target)
+   updateMeta(r)
+   if(!r.slug)filter()
+   window.scrollTo(0,r.slug?0:homeY)
+   const focus=r.slug?target:lastCard&&!lastCard.hidden?lastCard:$('#catalog-title')
+   focus.focus({preventScroll:true})
  }
  function restore(){
    const key=offline?location.hash||'#home':location.pathname
    const route=routes.find(r=>r.href===key)
-   if(route){
-     if(!mobile.matches && (root.classList.contains('none')||cards.find(a=>a.dataset.slug===(route.slug||home))?.hidden))reset()
-     show(route,false)
-   }
+   if(route)show(route)
  }
  addEventListener('popstate',restore)
-
- const input=$('input')
- const filters=all('.filters button')
- const clean=s=>s.normalize('NFC').toLowerCase().replace(/\s/g,'')
- const index=cards.map(a=>clean(a.dataset.search))
- function filter(btn){
-   if(btn)filters.forEach(b=>b.setAttribute('aria-pressed',b===btn))
-   const cat=$('.filters [aria-pressed=true]').textContent
-   const q=clean(input.value).replace(/^0?([1-9])(?:화)?$/,'$1화')
-   const terms=/^0?[1-9](?:화)?$/.test(clean(input.value))?[q]:input.value.trim().split(/\s+/).map(clean)
-   cards.forEach((a,i)=>a.hidden=!(cat==='전체'||cat===a.dataset.cat)||!terms.every(term=>index[i].includes(term)))
-   const matches=cards.filter(a=>!a.hidden)
-   $('#total').textContent=matches.length
-   $('#announce').textContent=matches.length+'개 장비'
-   $('#empty').hidden=!!matches.length
-   $('.reset').hidden=!q&&cat==='전체'
-   root.classList.toggle('none',!matches.length&&!mobile.matches)
-   if(matches.length&&!mobile.matches&&$('nav [aria-current]').hidden){
-     const r=routes.find(x=>x.slug===matches[0].dataset.slug)
-     if(r)navigate(r,true)
-     else root.classList.add('none')
-   }
- }
- function reset(){input.value='';filter(filters[0])}
- filters.forEach(b=>b.onclick=()=>filter(b))
- input.oninput=()=>filter()
- $('.reset').onclick=$('#empty button').onclick=()=>{reset();input.focus()}
  document.addEventListener('click',e=>{
-   const jump=e.target.closest('[data-jump]')
-   if(jump&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){
-     e.preventDefault()
-     const section=$('#slot .'+jump.dataset.jump)
-     section?.focus({preventScroll:true})
-     section?.scrollIntoView({block:'start'})
-     return
-   }
    const b=e.target.closest('[data-count]')
    if(b){
-     const count=Number(b.dataset.count)
-     all('[data-count]').forEach(x=>x.setAttribute('aria-pressed',x===b))
-     $('.stats').dataset.level=count
-     $('#wrap').textContent=count+1+'번 감기'
-     $('#route').textContent=['오른발','왼발','오른발','왼발'].slice(0,count+1).join(' → ')
-     $('#clip').textContent='처음 감는 횟수 포함 · 클립 이동은 둘 다 '+count+'번'
+     const n=Number(b.dataset.count)
+     document.querySelectorAll('[data-count]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+     $('.stats').dataset.level=n
+     $('#wrap').textContent=n+1+'번 감기'
+     $('#route').textContent=['오른발','왼발','오른발','왼발'].slice(0,n+1).join(' → ')
+     $('#clip').textContent='처음 감는 횟수 포함 · 클립 이동은 둘 다 '+n+'번'
+   }
+   if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return
+   const jump=e.target.closest('[data-jump]')
+   if(jump){
+     e.preventDefault()
+     const section=$('.'+jump.dataset.jump)
+     section.focus({preventScroll:true})
+     section.scrollIntoView({block:'start'})
+     return
    }
    const a=e.target.closest('a[data-nav]')
-   if(!a||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return
+   if(!a)return
    const r=routes.find(x=>x.href===a.getAttribute('href'))
-   if(!r)return
+   if(!r||!pages.has(r.slug))return
+   // A direct visit carries only its own article. Load the full catalog once on exit.
+   if(first.dataset.id&&!r.slug&&!offline)return
    e.preventDefault()
-   if(a.classList.contains('brand')||a.classList.contains('related')){
-     input.value=''
-     filters.forEach((b,i)=>b.setAttribute('aria-pressed',i===0))
-     cards.forEach(a=>a.hidden=false)
-     $('#empty').hidden=true
-     $('.reset').hidden=true
-     $('#total').textContent=cards.length
-   }
-   root.classList.remove('none')
-   navigate(r)
+   if(a.classList.contains('brand')){clear();lastCard=null;homeY=0}
+   if(a.classList.contains('card')){lastCard=a;homeY=scrollY}
+   if(main.firstElementChild!==pages.get(r.slug))history.pushState(null,'',r.href)
+   show(r)
  })
  $('#up').onclick=e=>{e.preventDefault();window.scrollTo(0,0)}
- mobile.addEventListener('change',()=>{if(!mobile.matches)filter()})
- if(offline)restore()
- root.classList.add('enhanced')
+ document.documentElement.classList.add('enhanced')
+ if(offline&&location.hash)restore()
 })()
