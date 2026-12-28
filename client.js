@@ -7,6 +7,21 @@
  const pages=new Map([[first.dataset.id||'',first]])
  for(const t of document.querySelectorAll('template'))pages.set(t.id==='home'?'':t.id,t.content.firstElementChild)
  const home=pages.get(''), cards=[...home.querySelectorAll('.card')]
+ const hover=matchMedia('(min-width:721px) and (hover:hover) and (pointer:fine)')
+ home.addEventListener('pointerover',e=>{
+   if(e.pointerType!=='mouse'||!hover.matches)return
+   const art=e.target.closest('.card .art')
+   if(!art||art.contains(e.relatedTarget)||art.querySelector('.hover-photo'))return
+   const src=offline?pages.get(art.parentElement.dataset.slug)?.querySelector('.cutout')?.dataset.photo:art.dataset.hover
+   if(!src)return
+   const pic=new Image()
+   pic.alt=''
+   pic.className='hover-photo'
+   pic.onload=()=>art.classList.add('photo-ready')
+   pic.onerror=()=>pic.remove()
+   art.append(pic)
+   pic.src=src
+ })
  const buttons=[...home.querySelectorAll('[data-filter]')], select=home.querySelector('select')
  const clean=s=>s.normalize('NFC').toLowerCase().replace(/\s/g,'')
  const index=cards.map(a=>clean(a.dataset.search))
@@ -53,6 +68,8 @@
    const target=pages.get(r.slug)
    if(!target)return
    document.documentElement.className=(r.slug?'detail':'home')+' enhanced'
+   const gallery=target.querySelector('.gallery')
+   if(gallery)changeView(gallery,false)
    main.replaceChildren(target)
    updateMeta(r)
    if(!r.slug)filter()
@@ -66,7 +83,53 @@
    if(route)show(route)
  }
  addEventListener('popstate',restore)
+ function changeView(g,photo){
+   const image=g.querySelector('.cutout'), note=g.querySelector('.image-note')
+   const display=()=>{
+     g.querySelector('img').hidden=photo
+     image.hidden=!photo
+     g.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',photo===(b.dataset.view==='photo')))
+     note.hidden=!(photo&&g.classList.contains('pouch'))
+     note.textContent=note.hidden?'':'물병과 휴대폰은 연출용입니다'
+     g.removeAttribute('aria-busy')
+   }
+   image.onload=image.onerror=null
+   if(!photo||image.naturalWidth)return display()
+   g.setAttribute('aria-busy','true')
+   image.onload=display
+   image.onerror=()=>{
+     changeView(g,false)
+     note.hidden=false
+     note.textContent='사진을 불러오지 못했어요. 다시 눌러 주세요.'
+   }
+   image.src=image.dataset.photo
+ }
+ let start
+ main.addEventListener('pointerdown',e=>{
+   const g=e.target.closest('.gallery')
+   start=e.isPrimary&&g&&!e.target.closest('button')?{g,x:e.clientX,y:e.clientY,id:e.pointerId}:null
+   if(start)g.setPointerCapture(start.id)
+ })
+ main.addEventListener('pointercancel',()=>{start=null})
+ main.addEventListener('pointerup',e=>{
+   if(start&&start.id===e.pointerId){
+     const dx=e.clientX-start.x
+     if(Math.abs(dx)>Math.max(32,Math.abs(e.clientY-start.y)*1.4))changeView(start.g,dx<0)
+     start=null
+   }
+ })
+ main.addEventListener('keydown',e=>{
+   const g=e.target.closest('.gallery')
+   if(g&&['ArrowLeft','ArrowRight'].includes(e.key)){
+     e.preventDefault()
+     const button=g.querySelector(e.key==='ArrowRight'?'[data-view=photo]':'[data-view=drawing]')
+     button.focus()
+     button.click()
+   }
+ })
  document.addEventListener('click',e=>{
+   const view=e.target.closest('[data-view]')
+   if(view)return changeView(view.closest('.gallery'),view.dataset.view==='photo')
    const b=e.target.closest('[data-count]')
    if(b){
      const n=Number(b.dataset.count)

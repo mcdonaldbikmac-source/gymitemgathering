@@ -4,31 +4,62 @@ import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL,fileURLToPath} from 'node:url'
-import {readFileSync as read, cpSync, mkdtempSync,rmSync,readdirSync} from 'node:fs'
+import {readFileSync as read, writeFileSync as write, cpSync, mkdtempSync,rmSync,readdirSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const tmp=mkdtempSync(join(tmpdir(),'jbbtest'))
 const items=JSON.parse(read('products.json'))
+const offers=JSON.parse(read('offers.json'))
+const disclosure='이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
 const url='https://fitness.example'
 const html=path=>read(join(tmp,'dist',path),'utf8')
 const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
 let server
 try{
- for(const file of ['build.mjs','serve.mjs','assets','vercel.json','client.js','products.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ for(const file of ['build.mjs','serve.mjs','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
  run({SITE_URL:url,VERCEL_ENV:'production',NAVER_SITE_VERIFICATION:'example'})
  const allAssets=readdirSync(join(tmp,'dist/assets'))
+ const photos=allAssets.filter(name=>name.includes('Photo.'))
+ assert.equal(photos.length,items.length)
+ const photoSizes=photos.map(name=>read(join(tmp,'dist/assets',name)).length)
+ assert(Math.max(...photoSizes)<60000)
+ console.log(photos.length,'개 선택 로드 사진, 최대',Math.max(...photoSizes),'바이트')
+ for(const route of ['',...items.map(p=>'gear/'+p.slug+'/')]){
+   assert.doesNotMatch(html(route+'index.html'),/(?:src|srcset|href)="[^"]*Photo\./)
+ }
  let total=0
  for(const name of allAssets){
    assert.match(name,/\.[a-f0-9]{14}\./)
    const bytes=read(join(tmp,'dist/assets',name))
+   if(photos.includes(name))continue
    total+=name.endsWith('webp')?bytes.length:gzipSync(bytes).length
  }
  assert(total+gzipSync(html('index.html')).length<170000,'첫 화면 용량 예산 초과')
  console.log('첫 화면 상한 추정값',total+gzipSync(html('index.html')).length,'바이트, 기본 아이콘 별도')
  const routes=['/',...items.map(x=>'/gear/'+x.slug+'/')]
+ const ankleVideos=[
+   ['본편','케이블 킥백, 앵클 스트랩 하나면 충분할까?','watch?v=mmUggAODa44'],
+   ['쇼츠','한 발씩 킥백하는데 발목 띠는 왜 두 개?','shorts/XWm1WBPB7cA'],
+   ['쇼츠','공용 앵클 스트랩이 있는데 왜 따로 살까?','shorts/OWZQXxe_Moo']
+ ]
+ const ankle=items.find(p=>p.slug==='ankle')
+ assert.equal(ankle?.episode,9)
+ assert.deepEqual(ankle.videos,ankleVideos)
+ // 9화 본편 v6 자막 14번, 11번, 17번을 구매 가이드 문단 순서로 연결한다.
+ assert.deepEqual(ankle.chapters.map(([seconds])=>seconds),[44,33,54])
+ function checkAnkle(article){
+   const films=article.split('id="videos"')[1].split('</section>')[0]
+   for(const [type,title,video] of ankleVideos){
+     const link=films.split('href="https://www.youtube.com/'+video+'"')
+     assert.equal(link.length,2,'9화 영상 연결 누락 또는 중복 '+video)
+     assert(link[1].split('</a>')[0].includes('<b>'+type+'</b><span>'+title+'</span>'))
+   }
+   const scenes=Array.from(article.matchAll(/class="moment" href="([^"]+)"/g),m=>m[1])
+   assert.deepEqual(scenes,[44,33,54].map(t=>'https://www.youtube.com/watch?v=mmUggAODa44&amp;t='+t+'s'))
+ }
  const titles=new Set(),videoIds=new Set(),descriptions=new Set()
  let moments=0
  assert.equal((html('sitemap.xml').match(/<loc>/g)||[]).length,routes.length)
@@ -36,6 +67,7 @@ try{
  for(const [i,path] of routes.entries()){
    const page=html(path+'index.html')
    const visible=page.split('<template')[0]
+   assert.doesNotMatch(page,/>\s*EP\.\s*\d+/i,'목록과 상세 이미지에 회차 번호가 표시됨')
    const schema=JSON.parse(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
    assert.equal(schema['@graph'][0]['@type'],i?'Article':'Organization')
    assert(!page.includes('noindex')&&page.includes('naver-site-verification'))
@@ -46,11 +78,18 @@ try{
    descriptions.add(page.match(/<meta name="description" content="([^"]+)"/)[1])
    titles.add(page.match(/<title>(.+?)<\/title>/)[1])
    if(!i){
+     assert(visible.includes('placeholder="운동이나 장비명으로 검색"'))
+     assert(visible.includes('aria-label="운동이나 장비명으로 검색"'))
      assert.equal((visible.match(/class="card"/g)||[]).length,items.length)
      assert(!visible.includes('class="shop"'))
      assert.equal(schema['@graph'][2].itemListElement.length,items.length)
      assert(!/<article|class="lead"|class="source"|class="calc"|class="films"|class="hero"|굳이 살까/.test(visible))
      for(const item of items){
+       const photo=photos.find(name=>name.startsWith(item.slug+'Photo.'))
+       assert(photo&&visible.split('data-slug="'+item.slug+'"')[1].split('</a>')[0].includes('data-hover="/assets/'+photo+'"'))
+       assert(html('gear/'+item.slug+'/index.html').includes('data-photo="/assets/'+photo+'"'))
+       const card=visible.split('data-slug="'+item.slug+'"')[1].split('>')[0]
+       assert(card.includes(item.episode+'화 EP.'+String(item.episode).padStart(2,'0')),'회차 검색어 누락')
        assert(visible.includes('href="/gear/'+item.slug+'/"'))
        assert(!visible.includes(item.summary))
 
@@ -65,6 +104,7 @@ try{
      assert(visible.includes('class="back"'))
      assert.equal((visible.match(/<article /g)||[]).length,1)
      const p=items[i-1]
+     if(p===ankle)checkAnkle(visible)
      assert(visible.includes('<h1>'+p.title+'</h1>'))
      assert(visible.includes('<title>'+p.title+' | 장비빨</title>'))
      assert(visible.includes('<p class="lead">'+p.summary+'</p>'))
@@ -75,12 +115,28 @@ try{
      assert.equal(new URL(p.reference).protocol,'https:')
      assert(visible.includes(p.option)&&visible.includes(p.note))
      const intro=visible.split('<div class="portrait">')[1].split('<div class="story">')[0]
+     assert(intro.includes('data-category="'+p.category+'"'))
+     assert(intro.includes('data-view="drawing" aria-pressed="true"'))
+     assert(intro.includes('data-view="photo" aria-pressed="false"'))
+     assert(intro.includes('data-photo="/assets/'+p.slug+'Photo.'))
+     assert(intro.includes(p.photoAlt))
+     assert(intro.indexOf('alt="'+p.alt+'"')<intro.indexOf('data-photo='))
      assert(intro.indexOf(p.option)>=0&&intro.indexOf(p.option)<intro.indexOf('class="shop"'))
      assert(intro.includes('<span>제품 구경하기</span>'))
-     assert(intro.includes('class="shop" href="'+p.url.replaceAll('&','&amp;')+'" target="_blank" rel="noopener noreferrer"'))
-     assert.equal((intro.match(/<a /g)||[]).length,p.other?2:1)
-     if(p.other)assert(intro.includes(p.other.url.replaceAll('&','&amp;'))&&intro.includes('블랙 650ml'))
-     assert(visible.split('id="product"')[1].includes('href="'+p.url.replaceAll('&','&amp;')+'"'))
+     const keys=p.other?[p.slug,'shakerBlack']:[p.slug]
+     const expected=keys.map(key=>offers[key].shortenUrl)
+     const bottom=visible.split('id="product"')[1].split('</div>\n <section')[0]
+     assert.equal(visible.split(disclosure).length,3)
+     assert(visible.indexOf(disclosure)<visible.indexOf('class="shop"'))
+     assert(intro.includes('class="shop" href="'+expected[0]+'"'))
+     assert.equal((intro.match(/<a /g)||[]).length,expected.length)
+     if(p.other)assert(intro.includes('블랙 650ml'))
+     for(const part of [intro,bottom]){
+       const links=Array.from(part.matchAll(/href="(https:\/\/link\.coupang\.com\/a\/[A-Za-z0-9]+)" target="_blank" rel="sponsored noopener noreferrer"/g),m=>m[1])
+       assert.deepEqual(links,expected)
+     }
+     assert.equal((visible.match(/link\.coupang\.com/g)||[]).length,2*keys.length)
+     assert(!visible.includes('상품 링크 확인 중'))
      assert(visible.includes(p.check))
      if(p.extra)assert(visible.includes('class="supplement" href="https://www.youtube.com/'+p.videos[p.extra[1]][2]+'"'))
      for(const [q,a] of [...p.choices,...p.criteria])assert(visible.includes(q)&&visible.includes(a))
@@ -99,7 +155,6 @@ try{
      if(embedded)assert.equal(embedded.split('</template>')[0].trim(),visible.split('<main class="wrap">')[1].split('</main>')[0].trim())
      assert(gzipSync(page).length<13000,'상세 HTML 용량 초과')
      assert(visible.includes(p.title)&&visible.includes(p.summary)&&visible.includes(p.product))
-     assert(visible.includes(p.url.replaceAll('&','&amp;')))
      const linked=Array.from(visible.matchAll(/<a href="https:\/\/www\.youtube\.com\/((?:watch|shorts)[^"]*)"/g),m=>m[1].replaceAll('&amp;','&'))
      assert.deepEqual(linked,p.videos.map(v=>v[2]))
      assert.deepEqual(schema['@graph'][0].citation,[p.reference,...linked.map(v=>'https://www.youtube.com/'+v)])
@@ -108,9 +163,10 @@ try{
        assert(!videoIds.has(id),'중복 영상 '+id)
        videoIds.add(id)
      }
-     for(const addr of [p.url,p.other?.url].filter(Boolean)){
+     for(const [j,addr] of [p.url,p.other?.url].filter(Boolean).entries()){
        const url=new URL(addr)
-       assert(visible.includes('href="'+addr.replaceAll('&','&amp;')+'"'))
+       assert.equal(offers[keys[j]].originalUrl,addr)
+       assert.equal(offers[keys[j]].subId,'jangbippalTV')
        assert.equal(url.origin,'https://www.coupang.com')
        assert([...url.searchParams.keys()].every(k=>['itemId','vendorItemId'].includes(k)))
      }
@@ -119,7 +175,7 @@ try{
    }
    assert.equal((visible.match(/<h1[ >]/g)||[]).length,1)
    for(const match of page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assert(allAssets.includes(match[1].slice(8)))
-   assert(!/(?:src="https?:|<iframe|<video|<audio|link\.coupang\.com|COUPANG_|\/Users\/|localhost|mmUggAODa44|XWm1WBPB7cA|OWZQXxe_Moo)/.test(page))
+   assert(!/(?:src="https?:|<iframe|<video|<audio|www\.coupang\.com|COUPANG_|\/Users\/|localhost)/.test(page))
  }
  assert.equal(titles.size,routes.length)
  assert.equal(descriptions.size,routes.length)
@@ -135,7 +191,7 @@ try{
  for(const path of [...routes,...allAssets.map(x=>'/assets/'+x),'/favicon.ico','/sitemap.xml','/robots.txt']){
    const res=await get(path)
    assert.equal(res.status,200)
-   if(path==='/'||path.startsWith('/assets/')||path==='/favicon.ico')first+=Number(res.headers.get('content-length'))
+   if(path==='/'||path.startsWith('/assets/')&&!photos.includes(path.slice(8))||path==='/favicon.ico')first+=Number(res.headers.get('content-length'))
    assert(res.headers.get('cache-control').includes(path.startsWith('/assets/')?'immutable':'must-revalidate'))
    await res.arrayBuffer()
    const next=await get(path,{'if-none-match':res.headers.get('etag')})
@@ -146,12 +202,29 @@ try{
  assert.equal((await get('/not_here/')).status,404)
  run({VERCEL_PROJECT_PRODUCTION_URL:'fitness.example',VERCEL_ENV:'production'})
  assert(html('robots.txt').includes(url+'/sitemap.xml'))
- assert.throws(()=>run({SITE_URL:url,WEB_OFFERS:'{"ankle":{}}'}))
+ const saveOffers=value=>write(join(tmp,'offers.json'),JSON.stringify(value))
+ for(const patch of [{subId:'default'},{originalUrl:offers.pad.originalUrl},{shortenUrl:offers.ankle.originalUrl},{shortenUrl:offers.pad.shortenUrl},{shortenUrl:offers.ankle.shortenUrl+'?other=1'}]){
+   saveOffers({...offers,ankle:{...offers.ankle,...patch}})
+   assert.throws(()=>run(),/상품별 제휴 링크 확인 필요/)
+ }
+ const {shakerBlack,...partial}=offers
+ saveOffers(partial)
+ run()
+ const partialPage=html('gear/shaker/index.html')
+ assert(!partialPage.includes('www.coupang.com') && !partialPage.includes(shakerBlack.shortenUrl))
+ assert.equal((partialPage.match(/상품 링크 확인 중/g)||[]).length,2)
+ assert(partialPage.includes(offers.shaker.shortenUrl))
+ assert.throws(()=>run({SITE_URL:url,VERCEL_ENV:'production'}),/누락/)
+ saveOffers(offers)
+ console.log(Object.keys(offers).length,'개 옵션 상하단 제휴 링크와 오류 차단 확인')
  run()
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  run({},['--preview'])
  const preview=read(join(tmp,'preview.html'),'utf8')
+ checkAnkle(preview.split('<template id="ankle">')[1].split('</template>')[0])
  assert(!preview.includes('/assets/'))
+ assert(!preview.includes('www.coupang.com'))
+ for(const offer of Object.values(offers))assert(preview.includes(offer.shortenUrl))
  assert(preview.includes('data:image/webp;base64,'))
  console.log('모든 검사 통과')
 }finally{

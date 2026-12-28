@@ -1,15 +1,17 @@
-import {readFileSync as read, writeFileSync as write, mkdirSync as mkdir, rmSync as remove} from 'node:fs'
+import {readFileSync as read, writeFileSync as write, mkdirSync as mkdir, rmSync as remove, existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const text = file => read(file,'utf8')
 const items = JSON.parse(text('products.json'))
+const offers=readOffers()
 const preview = process.argv.includes('--preview')
 const env = process.env
 const origin = env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://'+env.VERCEL_PROJECT_PRODUCTION_URL : '')
 if(origin && (!origin.startsWith('https://') || new URL(origin).origin!==origin.replace(/\/$/,''))) throw Error('SITE_URL에는 HTTPS 대표 주소만 입력하세요.')
 const live = !preview && !!origin && (!env.VERCEL_ENV || env.VERCEL_ENV==='production')
+if(live && offers.size!==items.reduce((n,p)=>n+1+Number(!!p.other),0))throw Error('구매 링크 누락')
 const site=live?new URL(origin).origin:''
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const json=v=>JSON.stringify(v).replaceAll('<','\\u003c')
@@ -87,17 +89,49 @@ for(const p of items){
   keys.add(p.slug)
 }
 const notice='이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
-function referral(p){
-  if(!live || !env.WEB_OFFERS)return ''
-  const x=JSON.parse(env.WEB_OFFERS)[p.slug]
-  if(!x)return ''
-  if(x.site!==site || x.source!==p.url || x.webApproved!==true || !new URL(p.url).searchParams.has('vendorItemId') || !x.seller || x.destinationVerified!==true || !/^\d{4}-\d{2}-\d{2}$/.test(x.checkedOn) || !/^https:\/\/link\.coupang\.com\/a\/[a-zA-Z0-9]+$/.test(x.link))throw Error('웹 제휴 검증 기록 확인 필요')
-  return x.link
+function readOffers(){
+  let rows
+  try{rows=JSON.parse(text('offers.json'))}
+  catch(error){
+    if(error.code==='ENOENT')return new Map()
+    throw error
+  }
+  if(!rows || typeof rows!=='object' || Array.isArray(rows))throw Error('상품 링크 목록 확인')
+  const expected=new Map(items.map(p=>[p.slug,p.url]))
+  const shaker=items.find(p=>p.slug==='shaker')
+  if(shaker?.other)expected.set('shakerBlack',shaker.other.url)
+  const links=new Map(), used=new Set()
+  for(const [key,row] of Object.entries(rows)){
+    const source=expected.get(key)
+    if(!source || !/^https:\/\/www\.coupang\.com\/vp\/products\/\d+\?itemId=\d+(?:&vendorItemId=\d+)?$/.test(source)
+      || row?.originalUrl!==source || row.subId!=='jangbippalTV'
+      || typeof row.shortenUrl!=='string' || !/^https:\/\/link\.coupang\.com\/a\/[a-zA-Z0-9]+$/.test(row.shortenUrl)
+      || used.has(row.shortenUrl))throw Error('상품별 제휴 링크 확인 필요 · '+key)
+    used.add(row.shortenUrl)
+    links.set(key,row.shortenUrl)
+  }
+  return links
 }
+const sponsored=url=>'href="'+esc(url)+'" target="_blank" rel="sponsored noopener noreferrer"'
+const pending=(label='')=>'<span class="pending" role="link" aria-disabled="true">'+(label?esc(label)+' · ':'')+'상품 링크 확인 중</span>'
 const maker=p=>esc(p.product.split(' ')[0])
 const number=p=>String(p.episode).padStart(2,'0')
 function visual(p,priority=false,detail=false){
- return `<div class="art ${p.slug}"><img width="180" height="180" src="${thumb(p)}" alt="${detail?esc(p.alt):''}" ${priority?'':'loading="lazy"'}><span>EP. ${number(p)}</span></div>`
+ const color=esc(p.category)
+ const vector='assets/art/'+p.slug+'.svg'
+ const drawing=`<img width="180" height="180" src="${existsSync(vector)?asset(vector):thumb(p)}" alt="${detail?esc(p.alt):''}" ${priority?'':'loading="lazy"'}>`
+ if(!detail||!p.photoAlt){
+   const hover=!preview&&p.photoAlt?' data-hover="'+asset('assets/photos/'+p.slug+'Photo.webp')+'"':''
+   const note=p.slug==='pouch'?'<span class="hover-note" aria-hidden="true">물병과 휴대폰은 연출용입니다</span>':''
+   return `<div class="art ${p.slug}" data-category="${color}"${hover}>${drawing}${note}</div>`
+ }
+ return `<div class="art ${p.slug} gallery" data-category="${color}" role="group" aria-label="${esc(p.name)} 이미지">
+  ${drawing}
+  <img hidden class="cutout" data-photo="${asset('assets/photos/'+p.slug+'Photo.webp')}" alt="${esc(p.product+' · '+p.photoAlt)}">
+  <span class="type">${color}</span>
+  <div class="js views"><button type="button" data-view="drawing" aria-pressed="true">일러스트</button><button type="button" data-view="photo" aria-pressed="false">제품 사진</button></div>
+  <span class="image-note" role="status" hidden></span>
+ </div>`
 }
 const groups=[
  ['전체','grid'],['하체 운동','squat'],['등 운동','pull'],['바벨 운동','barbell'],['머신 운동','machine'],['운동 전후','bottle']
@@ -147,8 +181,12 @@ function choice(p){
 }
 function article(p){
  const next=items.find(x=>x.slug===p.related)
- const aff=referral(p)
- const offer=`href="${esc(aff||p.url)}" target="_blank" rel="${aff?'sponsored ':''}noopener noreferrer"`
+ const offer=offers.get(p.slug)
+ const other=p.slug==='shaker' && p.other && offers.get('shakerBlack')
+ const aff=offer || other
+ const variant=bottom=>other
+   ? `<a${bottom?' class="other"':''} ${sponsored(other)}>${esc(bottom?p.other.label:p.other.button)} ${icon('out')}</a>`
+   : pending(p.other.label)
  return `<article tabindex="-1" data-id="${p.slug}">
  <a class="back" data-nav href="${href()}">${icon('back')} 장비 목록</a>
  ${aff?'<p class="ad">'+notice+'</p>':''}
@@ -157,8 +195,8 @@ function article(p){
  ${visual(p,true,true)}
  <div class="caption"><b>${esc(p.product)}</b><small>${esc(p.option)}</small></div>
  <div class="purchase">
- <a class="shop" ${offer} aria-label="제품 구경하기 · ${esc(p.product)} ${esc(p.option)} · 쿠팡 새 탭">${icon('bag')}<span>제품 구경하기</span><small>쿠팡 ${icon('out')}</small></a>
- ${p.other?'<div class="variant"><small>'+esc(p.other.availability)+'</small><a href="'+esc(p.other.url)+'" '+external+'>'+esc(p.other.button)+' '+icon('out')+'</a></div>':''}
+ ${offer?`<a class="shop" ${sponsored(offer)} aria-label="제품 구경하기 · ${esc(p.product)} ${esc(p.option)} · 쿠팡 새 탭">${icon('bag')}<span>제품 구경하기</span><small>쿠팡 ${icon('out')}</small></a>`:pending()}
+ ${p.other?'<div class="variant"><small>'+esc(p.other.availability)+'</small>'+variant(false)+'</div>':''}
  </div></div>
  <div class="story">
  <div class="byline"><span class="topic">${esc(p.activity)}</span>장비빨 구매 가이드</div>
@@ -170,8 +208,8 @@ function article(p){
  <div class="tip"><img src="${asset('assets/coach.webp')}" width="62" height="62" alt="" loading="lazy"><div><b>조교의 한마디</b><p>${esc(p.note)}</p>${moment(p,2)}</div></div>
  <div class="source" id="product" tabindex="-1"><div><strong>${esc(p.product)}</strong><small>${esc(p.option)}${p.model?' · '+esc(p.model):''}</small>${p.difference?'<p class="option">'+esc(p.difference)+'</p>':''}</div>
  ${aff?'<span>'+notice+'</span>':''}
- <a ${offer}>${aff?'쿠팡에서 구성 확인하기':p.other?'라즈베리 상품 정보':'쿠팡 상품 정보'} ${icon('out')}</a>
- ${p.other?'<a class="other" href="'+esc(p.other.url)+'" '+external+'>'+esc(p.other.label)+' '+icon('out')+'</a>':''}</div>
+ ${offer?`<a ${sponsored(offer)}>${p.other?'라즈베리 상품 정보':'쿠팡에서 구성 확인하기'} ${icon('out')}</a>`:pending(p.other?'라즈베리':'')}
+ ${p.other?variant(true):''}</div>
  ${p.videos.length?'<section class="films" id="videos" tabindex="-1"><h2>'+play+' 영상으로 보기</h2>'+p.videos.map(([type,label,url])=>'<a href="'+esc(yt+url)+'" '+external+'><b>'+esc(type)+'</b><span>'+esc(label)+'</span>'+icon('out')+'</a>').join('')+'</section>':''}
  <section class="evidence"><h2>확인한 자료</h2>
  <a class="reference" href="${esc(p.reference)}" ${external}>${esc(p.referenceName)} ${icon('out')}</a>
@@ -197,7 +235,7 @@ ${live?'<meta property="og:url" content="'+site+pathFor(p)+'"><meta property="og
 <link rel="icon" href="${asset('assets/mark.svg')}">
 ${preview?'<style>'+text('style.css')+'</style>':'<link rel="stylesheet" href="'+asset('style.css')+'">'}
 </head><body><header><div class="wrap">${brand}
-<label class="search js">${icon('search')}<input type="search" placeholder="운동, 장비명, 회차로 검색" aria-label="장비명, 운동, 회차로 검색" autocomplete="off"></label>
+<label class="search js">${icon('search')}<input type="search" placeholder="운동이나 장비명으로 검색" aria-label="운동이나 장비명으로 검색" autocomplete="off"></label>
 <a class="channel" href="${channel}" ${external}>${play}유튜브 채널 ${icon('out')}</a></div></header>
 <main class="wrap">${p?article(p):catalog()}</main>
 <footer class="wrap"><b>© 장비빨</b><a href="#top" id="up">맨 위로 ↑</a></footer>
