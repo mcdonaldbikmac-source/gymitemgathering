@@ -147,9 +147,14 @@ function filterButton(cat,symbol){
  return `<button data-filter="${esc(cat)}" aria-pressed="${cat==='전체'}">${symbol?icon(symbol):''}${esc(cat)}${symbol?'':'<small>'+count+'</small>'}</button>`
 }
 const scenes=`<div class="panels" aria-hidden="true"><img alt="" src="${asset('assets/cable.webp')}" width="328" height="328"><img alt="" src="${asset('assets/whistle.webp')}" width="328" height="328"><i>득근!</i></div>`
-function catalog(){
+// Some crawlers count headings inside inert templates as part of the current page.
+function pageHeading(content,cached,attrs=''){
+ const tag=cached?'div':'h1'
+ return `<${tag}${cached?' data-page-heading':''}${attrs}>${content}</${tag}>`
+}
+function catalog(cached=false){
  return `<section id="catalog" aria-labelledby="catalog-title">
- <div class="poster"><div class="spread"><div class="slogan"><b>JANGBIPPAL GYM</b><h1 id="catalog-title" tabindex="-1"><span>오늘은</span> <em>무슨 운동</em> 해?</h1></div>${scenes}</div></div>
+ <div class="poster"><div class="spread"><div class="slogan"><b>JANGBIPPAL GYM</b>${pageHeading('<span>오늘은</span> <em>무슨 운동</em> 해?',cached,' id="catalog-title" tabindex="-1"')}</div>${scenes}</div></div>
  <div class="zones js"><div class="filters spread" role="group" aria-label="운동별 장비">${groups.map(([g,s])=>filterButton(g,s)).join('')}</div></div>
  <div class="floor">
  <aside class="js"><div class="moves" role="group" aria-label="종목과 상황으로 찾기"><h2>${icon('list')} 종목과 상황</h2>
@@ -189,7 +194,7 @@ function measurement(p){
  if(!m)return ''
  return `<section class="measured"><h2>직접 잰 ${esc(m.metric)}</h2><strong>${m.values.map(n=>n+' '+esc(m.unit)).join(' · ')}</strong><p>${esc(m.option)} ㅣ ${esc(m.instrument)} ㅣ ${esc(m.conditions)}</p><p>${esc(m.limits)} <time datetime="${m.date}">${m.date.replaceAll('-','.')}</time> 측정</p></section>`
 }
-function article(p){
+function article(p,cached=false){
  const next=items.find(x=>x.slug===p.related)
  const {datePublished:pub,dateModified:mod}=dates[p.slug]
  const tool=p.guide.example
@@ -213,7 +218,7 @@ function article(p){
  </div></div>
  <div class="story">
  <div class="byline"><span class="topic">${esc(p.activity)}</span>장비빨 구매 가이드</div>
- <h1>${esc(p.title)}</h1>
+ ${pageHeading(esc(p.title),cached)}
  <p class="lead">${esc(p.summary)}</p>
  <div class="jumps">${tool||p.slug==='ankle'?'<a class="js" href="#tool" data-jump="tool">'+icon('bolt')+(p.slug==='ankle'?'횟수 비교':'직접 계산')+'</a>':''}<a href="#product" data-jump="source">${icon('down')} 제품과 옵션</a>${p.videos.length?'<a href="#videos" data-jump="films">'+play+(p.videos.length>1?' 본편과 쇼츠':' 본편 보기')+'</a>':''}</div>
  ${tool?`<div id="tool" class="decision-tools" tabindex="-1" data-tool="${p.slug}"><p>${esc(tool)}</p></div>`:''}
@@ -255,8 +260,8 @@ ${preview?'<style>'+text('style.css')+'</style>':'<link rel="stylesheet" href="'
 <a class="channel" href="${channel}" ${external}>${play}유튜브 채널 ${icon('out')}</a></div></header>
 <main class="wrap">${p?article(p):catalog()}</main>
 <footer class="wrap"><b>© 장비빨</b><a href="#top" id="up">맨 위로 ↑</a></footer>
-${p?'<template id="home">'+catalog()+'</template>':''}
-${deck.filter(x=>x!==p).map(x=>'<template id="'+x.slug+'">'+article(x)+'</template>').join('')}
+${p?'<template id="home">'+catalog(true)+'</template>':''}
+${deck.filter(x=>x!==p).map(x=>'<template id="'+x.slug+'">'+article(x,true)+'</template>').join('')}
 <script id="routes" type="application/json">${json(data)}</script>
 ${preview?'<script>'+text('client.js')+'</script>':'<script src="'+asset('client.js')+'"></script>'}</body></html>`
 }

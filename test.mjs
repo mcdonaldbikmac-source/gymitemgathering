@@ -70,12 +70,22 @@ try{
    const scenes=Array.from(article.matchAll(/class="moment" href="([^"]+)"/g),m=>m[1])
    assert.deepEqual(scenes,[44,33,54].map(t=>'https://www.youtube.com/watch?v=mmUggAODa44&amp;t='+t+'s'))
  }
+ function checkHeadings(page){
+   assert.equal((page.match(/<h1\b/gi)||[]).length,1,'전체 HTML의 H1 개수')
+   assert.equal((page.match(/<\/h1>/gi)||[]).length,1)
+   assert.equal((page.split('<template')[0].match(/<h1\b/gi)||[]).length,1)
+   for(const block of page.matchAll(/<template [^>]*>([\s\S]*?)<\/template>/g)){
+     assert.equal((block[1].match(/<div data-page-heading\b/g)||[]).length,1)
+     assert.doesNotMatch(block[1],/<h1\b/i)
+   }
+ }
  const titles=new Set(),videoIds=new Set(),descriptions=new Set()
  let moments=0
  assert.equal((html('sitemap.xml').match(/<loc>/g)||[]).length,routes.length)
  assert.equal(new Set(items.map(p=>p.slug)).size,items.length)
  for(const [i,path] of routes.entries()){
    const page=html(path+'index.html')
+   checkHeadings(page)
    const visible=page.split('<template')[0]
    assert.doesNotMatch(page,/>\s*EP\.\s*\d+/i,'목록과 상세 이미지에 회차 번호가 표시됨')
    const schema=JSON.parse(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
@@ -190,7 +200,8 @@ try{
      assert.equal(scenes.length,p.videos.length?3:0)
      moments+=scenes.length
      const embedded=html('index.html').split('<template id="'+p.slug+'">')[1]
-     if(embedded)assert.equal(embedded.split('</template>')[0].trim(),visible.split('<main class="wrap">')[1].split('</main>')[0].trim())
+     if(embedded)assert.equal(embedded.split('</template>')[0].trim().replace('<div data-page-heading>'+p.title+'</div>','<h1>'+p.title+'</h1>'),visible.split('<main class="wrap">')[1].split('</main>')[0].trim())
+     assert(page.includes('<div data-page-heading id="catalog-title" tabindex="-1"><span>오늘은</span> <em>무슨 운동</em> 해?</div>'))
      assert(gzipSync(page).length<13000,'상세 HTML 용량 초과')
      assert(visible.includes(p.title)&&visible.includes(p.summary)&&visible.includes(p.product))
      const linked=Array.from(visible.matchAll(/<a href="https:\/\/www\.youtube\.com\/((?:watch|shorts)[^"]*)"/g),m=>m[1].replaceAll('&amp;','&'))
@@ -269,6 +280,7 @@ try{
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  run({},['--preview'])
  const preview=read(join(tmp,'preview.html'),'utf8')
+ checkHeadings(preview)
  checkAnkle(preview.split('<template id="ankle">')[1].split('</template>')[0])
  assert(!preview.includes('/assets/'))
  assert(!preview.includes('www.coupang.com'))

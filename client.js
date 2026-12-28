@@ -73,6 +73,13 @@
    document.documentElement.className=(r.slug?'detail':'home')+' enhanced'
    const gallery=target.querySelector('.gallery')
    if(gallery)changeView(gallery,false)
+   const placeholder=target.querySelector('[data-page-heading]')
+   if(placeholder){
+     const heading=document.createElement('h1')
+     for(const attr of placeholder.attributes)if(attr.name!=='data-page-heading')heading.setAttribute(attr.name,attr.value)
+     heading.append(...placeholder.childNodes)
+     placeholder.replaceWith(heading)
+   }
    main.replaceChildren(target)
    window.initGearTools(main)
    updateMeta(r)
