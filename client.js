@@ -43,13 +43,19 @@
    if(schema){
      const org={'@type':'Organization',name:'장비빨',url:routes[0].canonical,sameAs:[$('.channel').href]}
      schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':current?[
-       {'@type':'Article',headline:$('.headline').textContent,description:r.description,image:r.image,author:org,inLanguage:'ko-KR',mainEntityOfPage:r.canonical,about:{'@type':'Thing',name:$('.source strong').textContent}},
+       {'@type':'Article',headline:$('.headline').textContent,description:r.description,image:r.image,author:org,inLanguage:'ko-KR',mainEntityOfPage:r.canonical,about:{'@type':'Thing',name:$('.source strong').textContent},citation:all('.films a').map(a=>a.href)},
        {'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'장비빨',item:org.url},{'@type':'ListItem',position:2,name:$('nav [aria-current] strong').textContent,item:r.canonical}]}
-     ]:[org,{'@type':'ItemList',itemListElement:cards.map((a,i)=>({'@type':'ListItem',position:i+1,url:a.href,name:a.dataset.name}))}]})
+     ]:[org,{'@type':'WebSite',name:'장비빨',url:org.url,inLanguage:'ko-KR'},{'@type':'ItemList',itemListElement:cards.map((a,i)=>({'@type':'ListItem',position:i+1,url:a.href,name:a.dataset.name}))}]})
    }
    if(scroll){
      if(mobile.matches||!current)window.scrollTo(0,0)
      else if(page.getBoundingClientRect().top<0)page.scrollIntoView({block:'start'})
+     if(!mobile.matches){
+       const nav=$('aside'),card=$('nav [aria-current]')
+       if(!current)nav.scrollTop=0
+       else if(card.offsetTop<nav.scrollTop||card.offsetTop+card.offsetHeight>nav.scrollTop+nav.clientHeight)
+         nav.scrollTop=Math.max(0,card.offsetTop-80)
+     }
      if(current)page.focus({preventScroll:true})
      else $('.brand').focus({preventScroll:true})
    }
@@ -75,8 +81,9 @@
  function filter(btn){
    if(btn)filters.forEach(b=>b.setAttribute('aria-pressed',b===btn))
    const cat=$('.filters [aria-pressed=true]').textContent
-   const q=clean(input.value)
-   cards.forEach((a,i)=>a.hidden=!(cat==='전체'||cat===a.dataset.cat)||!index[i].includes(q))
+   const q=clean(input.value).replace(/^0?([1-9])(?:화)?$/,'$1화')
+   const terms=/^0?[1-9](?:화)?$/.test(clean(input.value))?[q]:input.value.trim().split(/\s+/).map(clean)
+   cards.forEach((a,i)=>a.hidden=!(cat==='전체'||cat===a.dataset.cat)||!terms.every(term=>index[i].includes(term)))
    const matches=cards.filter(a=>!a.hidden)
    $('#total').textContent=matches.length
    $('#announce').textContent=matches.length+'개 장비'
@@ -94,6 +101,14 @@
  input.oninput=()=>filter()
  $('.reset').onclick=$('#empty button').onclick=()=>{reset();input.focus()}
  document.addEventListener('click',e=>{
+   const jump=e.target.closest('[data-jump]')
+   if(jump&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){
+     e.preventDefault()
+     const section=$('#slot .'+jump.dataset.jump)
+     section?.focus({preventScroll:true})
+     section?.scrollIntoView({block:'start'})
+     return
+   }
    const b=e.target.closest('[data-count]')
    if(b){
      const count=Number(b.dataset.count)
@@ -108,7 +123,14 @@
    const r=routes.find(x=>x.href===a.getAttribute('href'))
    if(!r)return
    e.preventDefault()
-   if(a.classList.contains('brand')){input.value='';filters.forEach((b,i)=>b.setAttribute('aria-pressed',i===0));cards.forEach(a=>a.hidden=false);$('#empty').hidden=true;$('.reset').hidden=true;$('#total').textContent=cards.length}
+   if(a.classList.contains('brand')||a.classList.contains('related')){
+     input.value=''
+     filters.forEach((b,i)=>b.setAttribute('aria-pressed',i===0))
+     cards.forEach(a=>a.hidden=false)
+     $('#empty').hidden=true
+     $('.reset').hidden=true
+     $('#total').textContent=cards.length
+   }
    root.classList.remove('none')
    navigate(r)
  })

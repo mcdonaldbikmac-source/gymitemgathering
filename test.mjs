@@ -29,7 +29,7 @@ try{
  assert(total+gzipSync(html('index.html')).length<170000,'첫 화면 용량 예산 초과')
  console.log('첫 화면 상한 추정값',total+gzipSync(html('index.html')).length,'바이트, 기본 아이콘 별도')
  const routes=['/',...items.map(x=>'/gear/'+x.slug+'/')]
- const titles=new Set()
+ const titles=new Set(),videoIds=new Set()
  for(const [i,path] of routes.entries()){
    const page=html(path+'index.html')
    const visible=page.split('<template')[0]
@@ -43,13 +43,29 @@ try{
      const p=items[i-1]
      assert(visible.includes(p.title)&&visible.includes(p.summary)&&visible.includes(p.product))
      assert(visible.includes(p.url.replaceAll('&','&amp;')))
-     assert.equal((visible.match(/youtube.com\/(?:watch|shorts)/g)||[]).length,p.videos.length)
+     const linked=Array.from(visible.matchAll(/<a href="https:\/\/www\.youtube\.com\/((?:watch|shorts)[^"]*)"/g),m=>m[1].replaceAll('&amp;','&'))
+     assert.deepEqual(linked,p.videos.map(v=>v[2]))
+     assert.deepEqual(schema['@graph'][0].citation,linked.map(v=>'https://www.youtube.com/'+v))
+     for(const link of linked){
+       const id=link.replace(/^watch\?v=|^shorts\//,'').split('&')[0]
+       assert(!videoIds.has(id),'중복 영상 '+id)
+       videoIds.add(id)
+     }
+     for(const addr of [p.url,p.other?.url].filter(Boolean)){
+       const url=new URL(addr)
+       assert(visible.includes('href="'+addr.replaceAll('&','&amp;')+'"'))
+       assert.equal(url.origin,'https://www.coupang.com')
+       assert([...url.searchParams.keys()].every(k=>['itemId','vendorItemId'].includes(k)))
+     }
+     assert(visible.includes('href="/gear/'+p.related+'/"'))
+     assert.equal(visible.includes('id="videos"'),!!p.videos.length)
    }
    assert.equal((visible.match(/<h1[ >]/g)||[]).length,1)
    for(const match of page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assert(allAssets.includes(match[1].slice(8)))
    assert(!/(?:src="https?:|<iframe|<video|<audio|link\.coupang\.com|COUPANG_|\/Users\/|localhost|mmUggAODa44|XWm1WBPB7cA|OWZQXxe_Moo)/.test(page))
  }
  assert.equal(titles.size,routes.length)
+ console.log(items.length,'개 제품, 고유 영상',videoIds.size,'편 검사 완료')
  assert(!/\b(fetch|XMLHttpRequest|WebSocket|setInterval|sendBeacon)\b/.test(html('assets/'+allAssets.find(x=>x.endsWith('.js')))))
  assert(!/@import|url\(/.test(html('assets/'+allAssets.find(x=>x.endsWith('.css')))))
  const {handler}=await import(pathToFileURL(join(tmp,'serve.mjs')))
