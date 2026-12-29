@@ -1,8 +1,8 @@
 {
   "home": {
     "datePublished": "2026-12-28",
-    "dateModified": "2026-12-28",
-    "digest": "c6404866dc8b68a8547454cb9b7f4952065451b2319e2a108d3db17e12746362"
+    "dateModified": "2026-12-29",
+    "digest": "871f95b46ec0e8283a7f234860566d256010e558ef25357f334e5f6193b24d6a"
   },
   "ankle": {
     "datePublished": "2026-12-28",
@@ -16,8 +16,8 @@
   },
   "shaker": {
     "datePublished": "2026-12-28",
-    "dateModified": "2026-12-28",
-    "digest": "09bb565073f250ffadf3f820a1c4ddd6ffea88482e9f67c424d5583f4e06d0b0"
+    "dateModified": "2026-12-29",
+    "digest": "5038cf0adbda31b5a27db368b990b20000c736804acc10a4ed9b1e7ca1f32697"
   },
   "powerband": {
     "datePublished": "2026-12-28",
@@ -43,5 +43,10 @@
     "datePublished": "2026-12-28",
     "dateModified": "2026-12-28",
     "digest": "608a4927baf620a9a1efb170a41c900280793445b1e2444cea69b4877806b798"
+  },
+  "rice": {
+    "datePublished": "2026-12-29",
+    "dateModified": "2026-12-29",
+    "digest": "45fe3d883aff39136786fe6ee346c0b29288e8033bf2ebfcec4e16f850f2d990"
   }
 }
