@@ -25,6 +25,8 @@
  const buttons=[...home.querySelectorAll('[data-filter]')], select=home.querySelector('select')
  const clean=s=>s.normalize('NFC').toLowerCase().replace(/\s/g,'')
  const index=cards.map(a=>clean(a.dataset.search))
+ const matches=home.querySelector('.matches')
+ const articles=[...matches.querySelectorAll('a')].map(a=>({a,text:clean(a.textContent+a.dataset.words),gear:a.dataset.gear.split(' ')}))
  let cat='전체',lastCard,homeY=0
  function filter(){
    const raw=input.value.trim()
@@ -37,11 +39,22 @@
      a.hidden=(cat!=='전체'&&!a.dataset.filters.split('|').includes(cat))||!match
      if(!a.hidden)count++
    })
+   let hits=0
+   const searching=!!raw||cat!=='전체'
+   for(const {a,text,gear} of articles){
+     const inGroup=cat==='전체'||cards.some(card=>gear.includes(card.dataset.slug)&&card.dataset.filters.split('|').includes(cat))
+     a.hidden=!searching||!inGroup||!!byEpisode||!words.every(w=>text.includes(w))
+     if(!a.hidden)hits++
+   }
+   home.querySelector('.journal').hidden=searching
+   matches.hidden=!hits
+   matches.querySelector('h2 span').textContent=hits+'편'
+   home.querySelector('.shelfhead h2').hidden=!!hits&&!count
    home.querySelector('#total').textContent=count
-   home.querySelector('#selection').textContent=cat!=='전체'?cat:raw?'검색 결과':'전체 장비'
+   home.querySelector('#selection').textContent=cat!=='전체'?cat:raw?'장비 검색 결과':'전체 장비'
    select.value=[...select.options].some(o=>o.value===cat)?cat:''
-   home.querySelector('#announce').textContent=count+'개 장비'
-   home.querySelector('#empty').hidden=count>0
+   home.querySelector('#announce').textContent='장비 '+count+'개, 블로그 '+hits+'편'
+   home.querySelector('#empty').hidden=count+hits>0
    buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===cat))
  }
  input.oninput=filter
@@ -67,6 +80,35 @@
      {'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'장비빨',item:org.url},{'@type':'ListItem',position:2,name:card.querySelector('strong').textContent,item:r.canonical}]}
    ]:[org,{'@type':'WebSite',name:'장비빨',url:org.url,inLanguage:'ko-KR'},{'@type':'ItemList',itemListElement:cards.map((a,i)=>({'@type':'ListItem',position:i+1,url:a.href,name:a.dataset.name}))}]})
  }
+ function navState(target,fragment){
+   const reading=target.matches('.packing,.library')
+   document.documentElement.classList.toggle('reading',reading)
+   for(const a of document.querySelectorAll('[data-tab]')){
+     if(a.dataset.tab===(reading?'blog':'gear'))a.setAttribute('aria-current','true')
+     else a.removeAttribute('aria-current')
+   }
+   const back=target.querySelector('.resume')
+   if(!back)return
+   const found=/^read\.(packing|post_[a-z]+)\.(picks|faq[0-4])(?:\.tool)?$/.exec(fragment)
+   back.hidden=!found
+   const toolBack=target.querySelector('.return-tool')
+   if(toolBack)toolBack.remove()
+   if(!found)return
+   const [,id,pos]=found
+   back.href=offline?'#'+id+'/'+pos:'/blog/'+id.replace(/^post_/,'')+'/#'+pos
+   back.textContent=pos==='picks'?'읽던 글로 돌아가기':'읽던 질문 '+(Number(pos.slice(3))+1)+'로 돌아가기'
+   const tool=target.querySelector('#tool')
+   if(tool&&fragment.endsWith('.tool')){
+     const link=back.cloneNode(true)
+     link.className='return-tool'
+     tool.after(link)
+   }
+ }
+ function jumpTo(fragment){
+   if(fragment.endsWith('.tool'))fragment='tool'
+   if(/^(tool|product|videos|picks|faq[0-4])$/.test(fragment))go(document.getElementById(fragment))
+ }
+ function fragment(){return offline?location.hash.split('/')[1]||'':location.hash.slice(1)}
  function show(r){
    const target=pages.get(r.slug)
    if(!target)return
@@ -82,15 +124,16 @@
    }
    main.replaceChildren(target)
    window.initGearTools(main)
+   navState(target,history.state?.resume||fragment())
    updateMeta(r)
    if(!r.slug)filter()
    window.scrollTo(0,r.slug?0:homeY)
    const focus=r.slug?target:lastCard&&!lastCard.hidden?lastCard:$('#catalog-title')
    focus.focus({preventScroll:true})
-   if(!offline&&r.slug&&['#tool','#product','#videos'].includes(location.hash))go($(location.hash))
+   jumpTo(fragment())
  }
  function restore(){
-   const key=offline?location.hash||'#home':location.pathname
+   const key=offline?location.hash.split('/')[0]||'#home':location.pathname
    const route=routes.find(r=>r.href===key)
    if(route)show(route)
  }
@@ -155,20 +198,32 @@
    const jump=e.target.closest('[data-jump]')
    if(jump){
      e.preventDefault()
-     if(!offline&&location.hash!==jump.hash)history.pushState(null,'',jump.hash)
+     const previous=fragment()
+     const hash=offline?'#'+main.firstElementChild.dataset.id+'/'+jump.hash.slice(1):jump.hash
+     if(location.hash!==hash)history.pushState({resume:history.state?.resume||(previous.startsWith('read.')?previous:'')},'',hash)
      go($(jump.hash))
      return
    }
    const a=e.target.closest('a[data-nav]')
    if(!a)return
-   const r=routes.find(x=>x.href===a.getAttribute('href'))
+   let dest=a.getAttribute('href')
+   const r=routes.find(x=>x.href===(offline?dest.split('/')[0]:dest))
    if(!r||!pages.has(r.slug))return
    // A direct visit carries only its own article. Load the full catalog once on exit.
    if(first.dataset.id&&!r.slug&&!offline)return
    e.preventDefault()
+   if(offline&&a.closest('.packing')&&pages.get(r.slug).querySelector('.resume')){
+     const ref=a.closest('.packing').dataset.id
+     const pos=a.closest('.quick,section').id
+     dest=r.href+'/read.'+ref+'.'+pos+(dest.endsWith('/tool')?'.tool':'')
+   }
    if(a.classList.contains('brand')){clear();lastCard=null;homeY=0}
-   if(a.classList.contains('card')){lastCard=a;homeY=scrollY}
-   if(main.firstElementChild!==pages.get(r.slug))history.pushState(null,'',r.href)
+   if(a.classList.contains('card')||a.closest('.matches')){lastCard=a;homeY=scrollY}
+   if(offline&&a.closest('.packing')&&dest.includes('/read.')){
+     const id=a.closest('.packing').dataset.id
+     history.replaceState(null,'','#'+id+'/'+a.closest('.quick,section').id)
+   }
+   if(main.firstElementChild!==pages.get(r.slug))history.pushState(null,'',dest)
    show(r)
  })
  $('#up').onclick=e=>{e.preventDefault();window.scrollTo(0,0)}
@@ -180,4 +235,9 @@
  window.initGearTools(main)
  document.documentElement.classList.add('enhanced')
  if(offline&&location.hash)restore()
+ else {
+   navState(first,history.state?.resume||fragment())
+   if(fragment().endsWith('.tool'))jumpTo(fragment())
+ }
+ if(!offline&&!first.dataset.id)addEventListener('pageshow',()=>{if(main.firstElementChild===home)filter()})
 })()

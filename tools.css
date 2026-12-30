@@ -10,6 +10,5 @@
 #tool,#product,#videos{scroll-margin-top:85px}
 .decision-tools,.measured{margin-top:20px;padding:16px 20px;background:#f5f7fb;border-radius:14px}
 .decision-tools fieldset{margin:0}
-.also .related+.related{margin-top:12px}
 .evidence>small{display:block;color:var(--muted);margin-top:10px}
 @media(max-width:440px){.decision-tools{padding:14px}.jumps{flex-wrap:wrap}}

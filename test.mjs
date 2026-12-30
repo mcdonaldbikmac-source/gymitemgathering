@@ -17,10 +17,11 @@ const html=path=>read(join(tmp,'dist',path),'utf8')
 const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
 let server
 try{
- for(const file of ['build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ for(const file of ['blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
+ assert(html('blog/packing/index.html').includes('noindex'))
  const guides=JSON.parse(read('guides.json')), pending=items.filter(p=>!JSON.parse(read('editorial.json'))[p.slug])
  if(pending.length){
    assert.throws(()=>run({SITE_URL:url}),/미발행/)
@@ -40,11 +41,22 @@ try{
  for(const route of ['',...items.map(p=>'gear/'+p.slug+'/')]){
    assert.doesNotMatch(html(route+'index.html'),/(?:src|srcset|href)="[^"]*Photo\./)
  }
+ const blog='blog/packing/index.html'
+ const slugs=['beginner','packing','shared','homegym','shaker','hipthrust','pullup']
+ const blogRoutes=['/blog/',...slugs.map(s=>'/blog/'+s+'/')]
+ const hub=html('blog/index.html')
+ assert.equal((hub.match(/class="browse"/g)||[]).length,7)
+ assert(hub.includes('장비빨 블로그')&&hub.includes('질문 35개'))
+ const sheet=allAssets.find(name=>name.startsWith('packing.')&&name.endsWith('.css'))
+ assert(sheet&&html(blog).includes('/assets/'+sheet)&&!html('index.html').includes(sheet))
+ // Count only resources referenced by active markup, excluding inert templates, hover photos and social metadata.
+ const initial=new Set([...html('index.html').replace(/<template [^>]*>[\s\S]*?<\/template>/g,'').matchAll(/(?:src|href)="\/assets\/([^"]+)"/g)].map(m=>m[1]))
+ assert([...initial].some(s=>s.startsWith('client.')))
  let total=0
  for(const name of allAssets){
    assert.match(name,/\.[a-f0-9]{14}\./)
    const bytes=read(join(tmp,'dist/assets',name))
-   if(photos.includes(name))continue
+   if(!initial.has(name))continue
    total+=name.endsWith('webp')?bytes.length:gzipSync(bytes).length
  }
  assert(total+gzipSync(html('index.html')).length<170000,'첫 화면 용량 예산 초과')
@@ -81,12 +93,100 @@ try{
  }
  const titles=new Set(),videoIds=new Set(),descriptions=new Set()
  let moments=0
- assert.equal((html('sitemap.xml').match(/<loc>/g)||[]).length,routes.length)
+ assert.equal((html('sitemap.xml').match(/<loc>/g)||[]).length,routes.length+blogRoutes.length)
+ const story=html(blog), copy=JSON.parse(read('packing.json'))
+ checkHeadings(story)
+ assert.equal(copy.sections.length,5)
+ assert(story.includes('rel="canonical" href="'+url+'/blog/packing/"')&&!story.includes('noindex'))
+ assert(html('sitemap.xml').includes('<loc>'+url+'/blog/packing/</loc>'))
+ assert(story.includes(disclosure)&&!story.includes('link.coupang.com'))
+ const post=JSON.parse(story.split('type="application/ld+json">')[1].split('</script>')[0])
+ assert.equal(post['@type'],'BlogPosting')
+ assert.equal(post.headline,copy.title)
+ assert.equal(post.dateCreated,copy.written)
+ assert.equal(post.datePublished,copy.published)
+ assert.equal(post.author.name,copy.by)
+ assert(story.includes('<time datetime="'+(copy.published||copy.written)+'">'))
+ assert(story.split('class="columns"')[0].includes(copy.answer))
+ assert.equal(copy.jumps.length,5)
+ assert.equal(copy.cards.length,3)
+ assert.equal(copy.scale[2],'약 51cm')
+ assert.equal(copy.scale[3],'40cm')
+ assert(html('assets/'+sheet).includes('calc(100% * 40 / 51)'))
+ assert(!html('assets/'+sheet).includes('aside{display:none'))
+ assert.equal((story.match(/class="refnote"/g)||[]).length,3)
+ assert.equal((story.match(/data-jump href="#faq/g)||[]).length,5)
+ const cards=story.split('class="quick"')[1].split('<section')[0]
+ assert.equal((cards.match(/data-nav/g)||[]).length,3)
+ assert(!cards.includes('#faq'))
+ assert(story.includes('href="/gear/pad/#tool"')&&html('gear/pad/index.html').includes('id="tool"'))
+ assert(story.includes('href="/blog/shaker/"')&&story.includes(JSON.parse(read('posts/shaker.json')).title))
+ assert(story.includes(copy.calculation)&&post.url===url+'/blog/packing/')
+ assert.equal(post.mainEntityOfPage,post.url)
+ assert.equal(post.description,copy.description)
+ assert.equal(post.citation.length,4)
+ for(const match of story.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g))assert(allAssets.includes(match[1].slice(8)))
+ for(const dest of story.matchAll(/href="(\/gear\/\w+\/)(?:#tool)?"/g))assert(routes.includes(dest[1]))
+ for(const text of [...copy.cards,...copy.tips,...copy.scale,copy.scaleNote])assert(story.includes(text))
+ assert(html('index.html').indexOf('href="/blog/packing/"')<html('index.html').indexOf('class="card"'))
+ for(const [i,s] of copy.sections.entries()){
+   for(const text of [s.q,s.a,copy.jumps[i],'href="#faq'+i+'"','id="faq'+i+'"'])assert(story.includes(text))
+   const section=story.split('id="faq'+i+'"')[1].split('</section>')[0]
+   assert(section.replace(/<[^>]+>/g,'').includes(s.body))
+   if(s.slug){
+     const dest='href="/gear/'+s.slug+'/"'
+     const product=items.find(p=>p.slug===s.slug)
+     assert(cards.includes(dest)&&section.includes(dest+'>'+s.link+'</a>'))
+     assert.equal(story.split(dest).length-1,2)
+     assert(section.includes('href="'+product.reference+'"')&&section.includes(copy.materials[i]))
+     assert(post.citation.includes(product.reference))
+   }else assert(!section.includes('<a '))
+ }
+ for(const path of ['index.html','gear/bag/index.html','gear/pouch/index.html'])assert(html(path).split('<template')[0].includes('href="/blog/packing/"'))
+ assert(story.includes(items.find(p=>p.slug==='pouch').videos[0][2]+'&amp;t=65s'))
+ const seenQuestions=new Set()
+ for(const path of blogRoutes){
+   const page=html(path+'index.html')
+   checkHeadings(page)
+   assert(page.includes('href="/blog/"')&&page.includes('href="/"'))
+   assert(!page.includes('link.coupang.com')&&!page.includes('noindex'))
+   assert(page.includes('rel="canonical" href="'+url+path+'"')&&html('sitemap.xml').includes('<loc>'+url+path+'</loc>'))
+   const ld=JSON.parse(page.split('type="application/ld+json">')[1].split('</script>')[0])
+   assert.equal(ld.url,url+path)
+   if(path==='/blog/'){assert.equal(ld.mainEntity.itemListElement.length,7);continue}
+   assert(hub.includes('href="'+path+'"')&&html('index.html').split('<template')[0].includes('href="'+path+'"'))
+   const slug=path.split('/')[2], c=slug==='packing'?copy:JSON.parse(read('posts/'+slug+'.json'))
+   assert.equal(ld.headline,c.title)
+   assert.equal(ld.dateCreated,c.written)
+   assert.equal(ld.description,c.description)
+   assert.equal(ld['@type'],'BlogPosting')
+   assert.equal(page.split(disclosure).length,2)
+   assert.equal(c.sections.length,5)
+   assert(page.includes('class="next-guide" data-nav href="/blog/')&&!page.includes('class="next-guide" data-nav href="'+path+'"'))
+   assert(page.includes('class="cover"')&&page.includes(c.lead)&&page.includes(c.answer))
+   for(const [i,s] of c.sections.entries()){
+     assert(!seenQuestions.has(s.q))
+     seenQuestions.add(s.q)
+     assert(page.includes('href="#faq'+i+'"'))
+     const section=page.split('id="faq'+i+'"')[1].split('</section>')[0].replace(/<[^>]*>/g,'')
+     for(const t of [s.q,s.a,s.body])assert(section.includes(t))
+     if(s.slug){
+       assert(page.includes('href="/gear/'+s.slug+'/">'+s.link+'</a>'))
+       assert(ld.citation.includes(items.find(p=>p.slug===s.slug).reference))
+     }
+   }
+   for(const ref of ld.citation)assert(page.includes('href="'+ref.replaceAll('&','&amp;')+'"'))
+   assert.equal(ld.citation.filter(x=>x.includes('youtube.com/watch?')).length,1)
+ }
+ assert.equal(seenQuestions.size,35)
+ console.log('블로그 목록과 글 7편, 문답 35개, 대표 주소, 출처와 영상 연결 확인')
  assert.equal(new Set(items.map(p=>p.slug)).size,items.length)
  for(const [i,path] of routes.entries()){
    const page=html(path+'index.html')
    checkHeadings(page)
    const visible=page.split('<template')[0]
+   assert(visible.includes('data-tab="blog"')&&visible.includes('href="/blog/"'))
+   if(i)assert(visible.includes('class="resume"')&&visible.includes('class="journal"'))
    assert.doesNotMatch(page,/>\s*EP\.\s*\d+/i,'목록과 상세 이미지에 회차 번호가 표시됨')
    const schema=JSON.parse(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
    assert.equal(schema['@graph'][0]['@type'],i?'Article':'Organization')
@@ -103,8 +203,8 @@ try{
    descriptions.add(page.match(/<meta name="description" content="([^"]+)"/)[1])
    titles.add(page.match(/<title>(.+?)<\/title>/)[1])
    if(!i){
-     assert(visible.includes('placeholder="운동이나 장비명으로 검색"'))
-     assert(visible.includes('aria-label="운동이나 장비명으로 검색"'))
+     assert(visible.includes('placeholder="장비와 블로그 검색"'))
+     assert(visible.includes('aria-label="장비와 블로그 검색"'))
      assert.equal((visible.match(/class="card"/g)||[]).length,items.length)
      const searches = [
        ["풀업밴드 색상과 강도", "powerband"],
@@ -218,6 +318,16 @@ try{
      if(guide.example)assert(visible.includes(guide.example))
      assert.equal(visible.includes('class="measured"'),!!JSON.parse(read('measurements.json'))[p.slug])
      assert(visible.includes('href="/gear/'+guide.more[0]+'/"'))
+     const related=visible.split('<nav class="also"')[1].split('</nav>')[0]
+     const cards=[...related.matchAll(/<a class="related" data-nav href="\/gear\/(\w+)\/">([\s\S]*?)<\/a>/g)]
+     assert.deepEqual(cards.map(m=>m[1]),[p.related,guide.more[0],...guide.food&&items.some(x=>x.slug===guide.food[0])?[guide.food[0]]:[]])
+     for(const [,slug,card] of cards){
+       const target=items.find(x=>x.slug===slug)
+       const src=html('index.html').split('data-slug="'+slug+'"')[1].split('</a>')[0].match(/<img [^>]*src="([^"]+)"/)[1]
+       assert(card.includes('src="'+src+'" alt="'+target.name+'"'))
+       assert(card.indexOf('<img')<card.indexOf('<strong>'))
+       assert.equal(card.replace(/<[^>]*>/g,'').trim(),target.question)
+     }
      assert.equal(schema['@graph'][1].itemListElement[1].item,url+path)
      const scenes=Array.from(visible.matchAll(/class="moment" href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'))
      assert.deepEqual(scenes,p.chapters.map(([seconds])=>'https://www.youtube.com/'+p.videos[0][2]+'&t='+seconds+'s'))
@@ -264,17 +374,17 @@ try{
  assert.equal(descriptions.size,routes.length)
  console.log(routes.length,'개 고유 주소와 검색 설명, 장면',moments,'개 확인')
  console.log(items.length,'개 제품, 고유 영상',videoIds.size,'편 검사 완료')
- assert(!/\b(fetch|XMLHttpRequest|WebSocket|setInterval|sendBeacon)\b/.test(html('assets/'+allAssets.find(x=>x.endsWith('.js')))))
- assert(!/@import|url\(/.test(html('assets/'+allAssets.find(x=>x.endsWith('.css')))))
+ for(const script of allAssets.filter(x=>x.endsWith('.js')))assert(!/\b(fetch|XMLHttpRequest|WebSocket|setInterval|sendBeacon)\b/.test(html('assets/'+script)))
+ for(const css of allAssets.filter(x=>x.endsWith('.css')))assert(!/@import|url\(/.test(html('assets/'+css)))
  const {handler}=await import(pathToFileURL(join(tmp,'serve.mjs')))
  server=createServer(handler)
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
  const get=(path,headers)=>fetch('http://127.0.0.1:'+server.address().port+path,{headers})
  let first=0
- for(const path of [...routes,...allAssets.map(x=>'/assets/'+x),'/favicon.ico','/sitemap.xml','/robots.txt']){
+ for(const path of [...routes,...blogRoutes,...allAssets.map(x=>'/assets/'+x),'/favicon.ico','/sitemap.xml','/robots.txt']){
    const res=await get(path)
    assert.equal(res.status,200)
-   if(path==='/'||path.startsWith('/assets/')&&!photos.includes(path.slice(8))||path==='/favicon.ico')first+=Number(res.headers.get('content-length'))
+   if(path==='/'||path.startsWith('/assets/')&&initial.has(path.slice(8))||path==='/favicon.ico')first+=Number(res.headers.get('content-length'))
    assert(res.headers.get('cache-control').includes(path.startsWith('/assets/')?'immutable':'must-revalidate'))
    await res.arrayBuffer()
    const next=await get(path,{'if-none-match':res.headers.get('etag')})
@@ -305,6 +415,12 @@ try{
  run({},['--preview'])
  const preview=read(join(tmp,'preview.html'),'utf8')
  checkHeadings(preview)
+ assert(preview.includes('href="#pad/tool"')&&preview.includes('href="#shaker"'))
+ for(const slug of slugs){
+   const id=slug==='packing'?slug:'post_'+slug
+   assert(preview.includes('<template id="'+id+'">')&&preview.includes('href="#'+id+'"'))
+ }
+ assert(preview.includes('href="#packing"')&&preview.includes('<template id="packing">'))
  checkAnkle(preview.split('<template id="ankle">')[1].split('</template>')[0])
  assert(!preview.includes('/assets/'))
  assert(!preview.includes('www.coupang.com'))

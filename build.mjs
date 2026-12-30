@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+import {journal,blogPaths} from './blog.mjs'
 import {prepare} from './editorial.mjs'
 const bundle={'style.css':['tools.css'],'client.js':['tools.js','signals.js']}
 const text=file=>[...(bundle[file]||[]),file].map(name=>read(name,'utf8')).join(file.endsWith('.js')?'\n;':'\n')
@@ -55,6 +56,10 @@ const play='<svg aria-hidden="true" width="22" height="16" viewBox="0 0 22 16"><
 const pathFor=p=>p?'/gear/'+p.slug+'/':'/'
 const href=p=>preview?'#'+(p?.slug||'home'):pathFor(p)
 const thumb=p=>asset('assets/'+p.slug+'.webp')
+function illustration(p){
+ const vector='assets/art/'+p.slug+'.svg'
+ return existsSync(vector)?asset(vector):thumb(p)
+}
 const brand='<a class="brand" data-nav href="'+href()+'"><img src="'+asset('assets/mark.svg')+'" width="35" height="35" alt="">장비빨</a>'
 if(!preview)out('favicon.ico',read('assets/favicon.ico'))
 const homeTitle='장비빨 | 헬스장 준비물과 운동별 헬스용품 선택 가이드'
@@ -122,8 +127,7 @@ const maker=p=>esc(p.product.split(' ')[0])
 const number=p=>String(p.episode).padStart(2,'0')
 function visual(p,priority=false,detail=false){
  const color=esc(p.category)
- const vector='assets/art/'+p.slug+'.svg'
- const drawing=`<img width="180" height="180" src="${existsSync(vector)?asset(vector):thumb(p)}" alt="${detail?esc(p.alt):''}" ${priority?'':'loading="lazy"'}>`
+ const drawing=`<img width="180" height="180" src="${illustration(p)}" alt="${detail?esc(p.alt):''}" ${priority?'':'loading="lazy"'}>`
  if(!detail||!p.photoAlt){
    const hover=!preview&&p.photoAlt?' data-hover="'+asset('assets/photos/'+p.slug+'Photo.webp')+'"':''
    const note=p.slug==='pouch'?'<span class="hover-note" aria-hidden="true">물병과 휴대폰은 연출용입니다</span>':''
@@ -152,6 +156,15 @@ function pageHeading(content,cached,attrs=''){
  const tag=cached?'div':'h1'
  return `<${tag}${cached?' data-page-heading':''}${attrs}>${content}</${tag}>`
 }
+function header(reading=false){
+ const section=reading?'blog':'gear'
+ return `<header><div class="wrap">${brand}
+ <nav class="site-tabs" aria-label="사이트 메뉴">
+ <a data-nav data-tab="gear" ${section==='gear'?'aria-current="true"':''} href="${href()}">장비</a>
+ <a data-nav data-tab="blog" ${section==='blog'?'aria-current="true"':''} href="${preview?'#blog':'/blog/'}">블로그</a></nav>
+ ${reading?'':`<label class="search js">${icon('search')}<input type="search" placeholder="장비와 블로그 검색" aria-label="장비와 블로그 검색" autocomplete="off"></label>`}
+ <a class="channel" aria-label="유튜브 채널" href="${channel}" ${external}>${play}<span>유튜브 채널</span> ${icon('out')}</a></div></header>`
+}
 function catalog(cached=false){
  return `<section id="catalog" aria-labelledby="catalog-title">
  <div class="poster"><div class="spread"><div class="slogan"><b>JANGBIPPAL GYM</b>${pageHeading('<span>오늘은</span> <em>무슨 운동</em> 해?',cached,' id="catalog-title" tabindex="-1"')}</div>${scenes}</div></div>
@@ -161,6 +174,8 @@ function catalog(cached=false){
  ${workouts.map(m=>filterButton(m)).join('')}</div>
  <button class="reset">전체 장비 보기 ${icon('back')}</button></aside>
  <div class="shelves">
+ ${blog.featured}
+ ${blog.results}
  <div class="shelfhead"><h2><span id="selection">전체 장비</span> <span id="total">${items.length}</span></h2>
  <label class="select js"><select aria-label="종목과 상황으로 찾기"><option value="">종목과 상황</option>${workouts.map(m=>'<option>'+esc(m)+'</option>').join('')}</select>${icon('down')}</label></div>
  <nav aria-label="장비 목록">${items.map((p,i)=>`<a class="card" data-nav href="${href(p)}" data-slug="${p.slug}" data-episode="${p.episode}" data-filters="${esc([...p.groups,...p.moves].join('|'))}" data-name="${esc(p.product)}" data-search="${esc([p.product,p.model,p.title,p.guide.title,p.description,p.question,p.keywords,p.topic,p.activity,p.category,p.option,p.name,...p.groups,...p.moves,p.episode+'화','EP.'+number(p)].join(' '))}">
@@ -169,7 +184,7 @@ function catalog(cached=false){
  <p>${esc(p.question)}</p>
  <span>${esc(p.activity||p.topic)} ${icon('arrow')}</span></div>
  </a>`).join('')}</nav>
- <div id="empty" hidden>일치하는 장비가 없어요.<button>전체 장비 보기</button></div>
+ <div id="empty" hidden>검색 결과가 없어요.<button>전체 장비 보기</button></div>
  <div id="announce" class="sr" role="status"></div>
  </div></div></section>`
 }
@@ -196,10 +211,12 @@ function measurement(p){
  return `<section class="measured"><h2>직접 잰 ${esc(m.metric)}</h2><strong>${m.values.map(n=>n+' '+esc(m.unit)).join(' · ')}</strong><p>${esc(m.option)} ㅣ ${esc(m.instrument)} ㅣ ${esc(m.conditions)}</p><p>${esc(m.limits)} <time datetime="${m.date}">${m.date.replaceAll('-','.')}</time> 측정</p></section>`
 }
 function article(p,cached=false){
- const next=items.find(x=>x.slug===p.related)
  const {datePublished:pub,dateModified:mod}=dates[p.slug]
  const tool=p.guide.example
- const more=p.guide.links.map(([slug,why,label])=>`<a class="related" data-nav href="${href(items.find(x=>x.slug===slug))}"><div><small>${esc(why)}</small><strong>${esc(label)}</strong></div>${icon('arrow')}</a>`).join('')
+ const more=[p.related,...p.guide.links.map(([slug])=>slug)].map(slug=>{
+   const item=items.find(x=>x.slug===slug)
+   return `<a class="related" data-nav href="${href(item)}"><div class="art ${item.slug}" data-category="${esc(item.category)}"><img width="180" height="180" loading="lazy" src="${illustration(item)}" alt="${esc(item.name)}"></div><strong>${esc(item.question)}</strong></a>`
+ }).join('')
  const offer=offers.get(p.slug)
  const other=p.slug==='shaker' && p.other && offers.get('shakerBlack')
  const aff=offer || other
@@ -207,7 +224,8 @@ function article(p,cached=false){
    ? `<a${bottom?' class="other"':''} ${sponsored(other)}>${esc(bottom?p.other.label:p.other.button)} ${icon('out')}</a>`
    : pending(p.other.label)
  return `<article tabindex="-1" data-id="${p.slug}">
- <a class="back" data-nav href="${href()}">${icon('back')} 장비 목록</a>
+ <div class="trail"><a class="back" data-nav href="${href()}">${icon('back')} 장비 목록</a>
+ <a class="resume" data-nav hidden></a></div>
  ${aff?'<div class="ad" data-nosnippet>'+notice+'</div>':''}
  <div class="product">
  <div class="portrait">
@@ -236,14 +254,18 @@ function article(p,cached=false){
  <a class="reference" href="${esc(p.reference)}" ${external}>${esc(p.referenceName)} ${icon('out')}</a>
  <p>${p.category==='식품'?'조리법과 영양 정보는 제조사 자료를, 판매 옵션은':'제품 구조는 위 자료와 장비빨의 제작 자료를, 구성과 규격은'} <time datetime="${p.checked}">${p.checked.replaceAll('-','.')}</time>에 확인한 쿠팡 옵션을 기준으로 정리했어요. ${p.guide.measurement?'표시한 항목만 직접 측정했어요.':p.category==='식품'?'그림은 조리 예시예요. 실제로 시식하거나 중량을 잰 결과는 포함하지 않았어요.':'그림은 설명용이며 실착이나 성능 시험 결과는 포함하지 않았어요.'}</p>
  ${pub?`<small>첫 발행 <time datetime="${pub}">${pub.replaceAll('-','.')}</time>${mod!==pub?' · 본문 수정 <time datetime="'+mod+'">'+mod.replaceAll('-','.')+'</time>':''}</small>`:''}</section>
- <nav class="also" aria-label="이어서 볼 장비"><a class="related" data-nav href="${href(next)}"><div><small>${esc(p.context)}</small><strong>${esc(next.title)}</strong></div>${icon('arrow')}</a>${more}</nav>
+ ${blog.related(p)}
+ <nav class="also" aria-label="이어서 볼 장비">${more}</nav>
  </div></div></article>`
 }
+const verification=['google-site-verification','naver-site-verification'].map((name,i)=>{const code=env[i?'NAVER_SITE_VERIFICATION':'GOOGLE_SITE_VERIFICATION'];return live&&code?'<meta name="'+name+'" content="'+esc(code)+'">':''}).join('')
+const blog=journal({items,asset,href,site,live,preview,icon,play,external,yt,header,notice,esc,json,pageHeading,verification,
+ image:illustration})
 function render(p){
  const chosen=p||items[0]
  const deck=preview?items:(p?[]:items.slice(0,10))
  const data=[null,...new Set([...deck,chosen])].map(x=>({slug:x?.slug||'',href:href(x),title:title(x),description:x?.description||desc,image:preview?null:site+thumb(x||items[0]),imageAlt:(x||items[0]).alt,canonical:site+pathFor(x),dates:dates[x?.slug||'home']}))
- const verification=['google-site-verification','naver-site-verification'].map((name,i)=>{const code=env[i?'NAVER_SITE_VERIFICATION':'GOOGLE_SITE_VERIFICATION'];return live&&code?'<meta name="'+name+'" content="'+esc(code)+'">':''}).join('')
+ if(preview)data.push(...blog.entries.map(e=>e.route))
  return `<!doctype html><html lang="ko" class="${p?'detail':'home'}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fffcf3"><meta http-equiv="x-dns-prefetch-control" content="off">
@@ -255,22 +277,22 @@ ${live?'<link rel="canonical" href="'+site+pathFor(p)+'">'+verification:'<meta n
 <meta property="og:type" content="${p?'article':'website'}">
 ${live?'<meta property="og:url" content="'+site+pathFor(p)+'"><meta property="og:image" content="'+site+thumb(chosen)+'"><script type="application/ld+json">'+json(structured(p))+'</script>':''}
 <link rel="icon" href="${asset('assets/mark.svg')}">
-${preview?'<style>'+text('style.css')+'</style>':'<link rel="stylesheet" href="'+asset('style.css')+'">'}
-</head><body><header><div class="wrap">${brand}
-<label class="search js">${icon('search')}<input type="search" placeholder="운동이나 장비명으로 검색" aria-label="운동이나 장비명으로 검색" autocomplete="off"></label>
-<a class="channel" href="${channel}" ${external}>${play}유튜브 채널 ${icon('out')}</a></div></header>
+${preview?'<style>'+text('style.css')+text('packing.css')+'</style>':'<link rel="stylesheet" href="'+asset('style.css')+'">'}
+</head><body id="top">${header()}
 <main class="wrap">${p?article(p):catalog()}</main>
 <footer class="wrap"><b>© 장비빨</b><a href="#top" id="up">맨 위로 ↑</a></footer>
 ${p?'<template id="home">'+catalog(true)+'</template>':''}
 ${deck.filter(x=>x!==p).map(x=>'<template id="'+x.slug+'">'+article(x,true)+'</template>').join('')}
+${preview?blog.entries.map(e=>'<template id="'+e.route.slug+'">'+e.main+'</template>').join(''):''}
 <script id="routes" type="application/json">${json(data)}</script>
 ${preview?'<script>'+text('client.js')+'</script>':'<script src="'+asset('client.js')+'"></script>'}</body></html>`
 }
 if(preview)write('preview.html',render(null))
 else{
+ for(const e of blog.entries)out(e.path.slice(1)+'index.html',e.html)
  for(const p of [null,...items])out(pathFor(p).slice(1)+'index.html',render(p))
  out('404.html','<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>장비빨 | 페이지 없음</title><h1>장비를 찾지 못했어요.</h1><a href="/">장비 목록으로 돌아가기</a></html>')
  out('robots.txt',live?'User-agent: *\nAllow: /\nSitemap: '+site+'/sitemap.xml\n':'User-agent: *\nDisallow: /\n')
- out('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(live?[null,...items].map(x=>'<url><loc>'+site+pathFor(x)+'</loc>'+(dates[x?.slug||'home'].dateModified?'<lastmod>'+dates[x?.slug||'home'].dateModified+'</lastmod>':'')+'</url>').join(''):'')+'</urlset>')
+ out('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(live?[null,...items].map(x=>'<url><loc>'+site+pathFor(x)+'</loc>'+(dates[x?.slug||'home'].dateModified?'<lastmod>'+dates[x?.slug||'home'].dateModified+'</lastmod>':'')+'</url>').join('')+blogPaths.map(path=>'<url><loc>'+site+path+'</loc></url>').join(''):'')+'</urlset>')
 }
 console.log(preview?'미리보기 생성 완료':items.length+'개 장비 빌드 완료 · '+(live?site:'색인 차단'))
