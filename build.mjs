@@ -57,8 +57,8 @@ const href=p=>preview?'#'+(p?.slug||'home'):pathFor(p)
 const thumb=p=>asset('assets/'+p.slug+'.webp')
 const brand='<a class="brand" data-nav href="'+href()+'"><img src="'+asset('assets/mark.svg')+'" width="35" height="35" alt="">장비빨</a>'
 if(!preview)out('favicon.ico',read('assets/favicon.ico'))
-const homeTitle='장비빨 | 헬스 장비 모아보기'
-const desc='앵클 스트랩과 바패드, 풀업 밴드, 셰이커 등 헬스용품을 운동 습관별로 비교하고 장비빨 본편과 쇼츠를 찾아보세요.'
+const homeTitle='장비빨 | 헬스장 준비물과 운동별 헬스용품 선택 가이드'
+const desc='운동화까지 넣을 가방이 필요할까? 킥백 스트랩은 두 개가 편할까? 헬스장 준비물을 고를 때 헷갈리는 규격과 쓰임새를 운동별로 비교해 보세요.'
 const title=p=>p?p.guide.title+' | 장비빨':homeTitle
 function structured(p){
   const org={'@type':'Organization',name:'장비빨',url:site+'/',sameAs:[channel]}
@@ -78,7 +78,7 @@ const keys=new Set()
 for(const p of items){
   const url=new URL(p.url)
   const source=new URL(p.reference)
-  if(!p.title.trim()||!p.description.trim()||!p.summary||!p.alt||!p.note||!p.context||p.criteria.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(p.checked))throw Error('구매 가이드 확인 '+p.slug)
+  if(!p.question?.trim()||!p.title.trim()||!p.description.trim()||!p.summary||!p.alt||!p.note||!p.context||p.criteria.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(p.checked))throw Error('구매 가이드 확인 '+p.slug)
   if(source.protocol!=='https:'||source.username||source.password||!p.referenceName)throw Error('제품 근거 확인 '+p.slug)
   if(p.slug!=='ankle'&&(!p.check||p.choices.length<2||p.choices.some(([q,a])=>!q||!a)))throw Error('선택 기준 확인 '+p.slug)
   if(p.videos.length){
@@ -163,9 +163,10 @@ function catalog(cached=false){
  <div class="shelves">
  <div class="shelfhead"><h2><span id="selection">전체 장비</span> <span id="total">${items.length}</span></h2>
  <label class="select js"><select aria-label="종목과 상황으로 찾기"><option value="">종목과 상황</option>${workouts.map(m=>'<option>'+esc(m)+'</option>').join('')}</select>${icon('down')}</label></div>
- <nav aria-label="장비 목록">${items.map((p,i)=>`<a class="card" data-nav href="${href(p)}" data-slug="${p.slug}" data-episode="${p.episode}" data-filters="${esc([...p.groups,...p.moves].join('|'))}" data-name="${esc(p.product)}" data-search="${esc([p.product,p.model,p.title,p.keywords,p.topic,p.activity,p.category,p.option,p.name,...p.groups,...p.moves,p.episode+'화','EP.'+number(p)].join(' '))}">
+ <nav aria-label="장비 목록">${items.map((p,i)=>`<a class="card" data-nav href="${href(p)}" data-slug="${p.slug}" data-episode="${p.episode}" data-filters="${esc([...p.groups,...p.moves].join('|'))}" data-name="${esc(p.product)}" data-search="${esc([p.product,p.model,p.title,p.guide.title,p.description,p.question,p.keywords,p.topic,p.activity,p.category,p.option,p.name,...p.groups,...p.moves,p.episode+'화','EP.'+number(p)].join(' '))}">
  ${visual(p,i<4)}
  <div class="labels"><small>${maker(p)}</small><strong>${esc(p.name.replace(p.product.split(" ")[0]+" ",""))}</strong>
+ <p>${esc(p.question)}</p>
  <span>${esc(p.activity||p.topic)} ${icon('arrow')}</span></div>
  </a>`).join('')}</nav>
  <div id="empty" hidden>일치하는 장비가 없어요.<button>전체 장비 보기</button></div>

@@ -217,7 +217,8 @@ nav .card{display:flex;flex-direction:column;align-items:stretch;min-width:0;bac
 .art img{position:absolute;height:88%;width:92%;object-fit:contain}
 .art:before{content:'';position:absolute;inset:0;background:radial-gradient(#15284940 .9px,transparent 1px) 0 0 / 5px 5px;mask-image:linear-gradient(135deg,black,transparent 35%,transparent 65%,black)}
 .labels{padding:11px 12px 12px;display:flex;flex-direction:column;flex:1;border-top:1.5px solid var(--n)}
-.labels strong{font-size:clamp(16px,1.48vw,21px);line-height:1.28;font-weight:800;letter-spacing:-.043em;margin:1px 0 11px}
+.labels strong{font-size:clamp(16px,1.48vw,21px);line-height:1.28;font-weight:800;letter-spacing:-.043em;margin:1px 0 3px}
+.labels p{font-size:14px;line-height:1.4;color:var(--muted);margin:0 0 11px;text-wrap:pretty}
 .labels>span{justify-content:space-between;background:var(--y);border:1.5px solid var(--n);border-radius:22px;padding:6px 12px;gap:4px;margin-top:auto;font-size:14px;line-height:1.4;font-weight:750}
 .labels .icon{width:17px;height:17px;stroke-width:2.5}
 .story,.portrait .art{border:2px solid var(--n);box-shadow:3px 3px var(--n);border-radius:9px}
@@ -277,6 +278,7 @@ nav .card{display:flex;flex-direction:column;align-items:stretch;min-width:0;bac
  .art{aspect-ratio:1.15}
  .shelfhead h2{font-size:clamp(17px,5.4vw,22px)}
  .art img{height:80%;width:87%}
+ .labels p{font-size:13px}
  .labels strong{font-size:clamp(14px,4.1vw,18px)}
  .labels>span{font-size:13px;padding:5px 8px}
  .labels small{font-size:12px}

@@ -41,12 +41,12 @@ export function prepare(items,{record=false,publish=[]}={}){
    }
    if(m&&(!date(m.date)||(m.option!==p.option&&!(p.slug==='shaker'&&p.other&&m.option==='블랙 · 650ml · 1개'))||![m.metric,m.unit,m.instrument,m.conditions,m.limits].every(valid)||
      !/^[a-f0-9]{64}$/.test(m.proofSha256)||!Array.isArray(m.values)||!m.values.length||!m.values.every(n=>Number.isFinite(n)&&n>0)))throw Error('실측 근거 확인 '+p.slug)
-   const {checked,keywords,groups,moves,extra,description,...body}=p
+   const {checked,keywords,groups,moves,extra,description,question,...body}=p
    body.description=g.description||description
    p.guide={title:g.title,description:g.description,links,shorts:g.shorts,example:g.example,measurement:m}
    dates[p.slug]=stamp(p.slug,[body,p.guide,byId.get(p.related)?.title])
  }
- dates.home=stamp('home',items.filter(p=>dates[p.slug].datePublished).map(p=>[p.slug,p.name,p.product,p.activity,p.groups,p.moves]))
+ dates.home=stamp('home',items.filter(p=>dates[p.slug].datePublished).map(p=>[p.slug,p.name,p.product,p.activity,p.groups,p.moves,p.question]))
  if(record)writeFileSync('editorial.json',JSON.stringify(history,null,2)+'\n')
  return dates
 }

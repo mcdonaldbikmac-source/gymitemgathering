@@ -106,10 +106,34 @@ try{
      assert(visible.includes('placeholder="운동이나 장비명으로 검색"'))
      assert(visible.includes('aria-label="운동이나 장비명으로 검색"'))
      assert.equal((visible.match(/class="card"/g)||[]).length,items.length)
+     const searches = [
+       ["풀업밴드 색상과 강도", "powerband"],
+       ["턱걸이 보조밴드 발걸이", "pullup"],
+       ["킥백 스트랩 한 개와 두 개", "ankle"],
+       ["힙쓰러스트 바패드 40cm", "pad"],
+       ["프로스택 수납통", "shaker"],
+       ["크림 오브 라이스 50g 기준 회분", "rice"],
+       ["신발칸 헬스가방", "bag"],
+       ["자석 물통 파우치", "pouch"],
+       ["바벨 락조 50mm", "collar"],
+       ["드롭핀 9.5mm 호환", "droppin"],
+       ["밴드 턱걸이", "powerband", "pullup"],
+       ["크림오브라이스", "rice"],
+       ["자석 파우치", "pouch"],
+       ["풀업밴드 사용법", "powerband", "pullup"]
+     ]
+     const index=new Map(Array.from(visible.matchAll(/data-slug="([^"]+)"[^>]* data-search="([^"]*)"/g),
+       ([,slug,s])=>[slug,s.normalize('NFC').toLowerCase().replace(/\s/g,'')]))
+     for(const [query,...targets] of searches){
+       const words=query.toLowerCase().split(' ')
+       const found=[...index.keys()].filter(slug=>words.every(word=>index.get(slug).includes(word)))
+       assert.deepEqual(found.sort(),targets.sort(),query)
+     }
      assert(!visible.includes('class="shop"'))
      assert.equal(schema['@graph'][2].itemListElement.length,items.length)
      assert(!/<article|class="lead"|class="source"|class="calc"|class="films"|class="hero"|굳이 살까/.test(visible))
      for(const item of items){
+       assert(visible.split('data-slug="'+item.slug+'"')[1].split('</a>')[0].includes('<p>'+item.question+'</p>'))
        const photo=photos.find(name=>name.startsWith(item.slug+'Photo.'))
        if(drawingOnly(item)){
          assert(!photo&&!visible.split('data-slug="'+item.slug+'"')[1].split('</a>')[0].includes('data-hover='))
