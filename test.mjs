@@ -1,4 +1,5 @@
 import './test-signals.mjs'
+import './test-analytics.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createServer} from 'node:http'
@@ -17,7 +18,7 @@ const html=path=>read(join(tmp,'dist',path),'utf8')
 const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
 let server
 try{
- for(const file of ['blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ for(const file of ['analytics.js','blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
@@ -395,6 +396,24 @@ try{
  assert.equal((await get('/not_here/')).status,404)
  run({VERCEL_PROJECT_PRODUCTION_URL:'fitness.example',VERCEL_ENV:'production'})
  assert(html('robots.txt').includes(url+'/sitemap.xml'))
+ const host='https://rocketboybelly.com'
+ for(const mode of ['preview','production']){
+   run({SITE_URL:host,VERCEL_ENV:mode})
+   for(const path of [...routes,...blogRoutes]){
+     const page=html(path+'index.html')
+     const active=mode==='production'
+     assert.equal((page.match(/<script defer src="\/assets\/analytics\./g)||[]).length,Number(active))
+     assert.equal(page.includes('id="stats-choice"'),active)
+     assert.equal(page.includes('id="stats-settings"'),active)
+     if(!path.startsWith('/gear/'))continue
+     const main=page.split('<template')[0]
+     for(const pos of ['top','bottom']){
+       const variants=path==='/gear/shaker/'?['raspberry','black']:['standard']
+       for(const variant of variants)assert.equal(main.split('data-placement="'+pos+'" data-option="'+variant+'"').length,2)
+     }
+   }
+ }
+ console.log('운영 19개 경로와 미리보기 분리, 11개 옵션 상하단 측정 구분 확인')
  const saveOffers=value=>write(join(tmp,'offers.json'),JSON.stringify(value))
  for(const patch of [{subId:'default'},{originalUrl:offers.pad.originalUrl},{shortenUrl:offers.ankle.originalUrl},{shortenUrl:offers.pad.shortenUrl},{shortenUrl:offers.ankle.shortenUrl+'?other=1'}]){
    saveOffers({...offers,ankle:{...offers.ankle,...patch}})

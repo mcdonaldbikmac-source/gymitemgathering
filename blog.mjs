@@ -15,7 +15,7 @@ const calculators={pad:'40cm 바패드를 넣고 남는 길이 계산하기',ank
 const more={beginner:'packing',packing:'shaker',shaker:'beginner',pullup:'shared',shared:'hipthrust',hipthrust:'homegym',homegym:'packing'}
 const byProduct={rice:'shaker',droppin:'shared',ankle:'shared',pouch:'packing',bag:'packing',pad:'hipthrust',collar:'homegym',shaker:'shaker',pullup:'pullup',powerband:'pullup'}
 const keywords={beginner:'처음 헬린이 준비물 등록 운동복 수건 실내화',packing:'운동화 수납 헬스가방 짐백 출퇴근 신발칸 젖은 옷',shared:'공용 개인용 킥백 발목 띠 하체',pullup:'풀업밴드 파워밴드 강도',hipthrust:'힙패드 사물함 하체 운동',homegym:'마구리 50mm 원판 교체',shaker:'쉐이커 보틀 프로틴 세척 설거지 지퍼백 수납통 가루'}
-export function journal({items,asset,href,site,live,preview,icon,play,external,yt,header,notice,esc,json,pageHeading,verification,image}){
+export function journal({items,asset,href,site,live,preview,icon,play,external,yt,header,analyticsTag,preferences,notice,esc,json,pageHeading,verification,image}){
  const product=slug=>items.find(p=>p.slug===slug)
  const dest=c=>preview?'#'+c.id:c.path
  const hub={id:'blog',path:'/blog/',title:'장비빨 블로그',description:'헬스장 첫날 준비물부터 턱걸이 보조밴드와 홈짐까지, 장비를 사기 전에 생기는 질문을 상황별로 모았어요.'}
@@ -86,13 +86,13 @@ export function journal({items,asset,href,site,live,preview,icon,play,external,y
    if(preview)return {route,main}
    const html=`<!doctype html><html lang="ko" class="detail reading"><head>
    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-   <meta http-equiv="x-dns-prefetch-control" content="off"><title>${esc(title)}</title>
+   ${analyticsTag}<meta http-equiv="x-dns-prefetch-control" content="off"><title>${esc(title)}</title>
    <meta name="description" content="${esc(c.description)}">
    <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(c.description)}">
    <meta property="og:type" content="${isHub?'website':'article'}"><meta property="og:locale" content="ko_KR">
    ${live?`<link rel="canonical" href="${canonical}">${verification}<meta property="og:url" content="${canonical}"><meta property="og:image" content="${og}"><script type="application/ld+json">${json(data)}</script>`:'<meta name="robots" content="noindex,nofollow">'}
    <link rel="icon" href="${asset('assets/mark.svg')}"><link rel="stylesheet" href="${asset('style.css')}"><link rel="stylesheet" href="${asset('packing.css')}"></head>
-   <body id="top">${header(true)}<main class="wrap">${main}</main><footer class="wrap"><b>© 장비빨</b><a href="#top">맨 위로 ↑</a></footer>
+   <body id="top">${header(true)}<main class="wrap">${main}</main><footer class="wrap"><b>© 장비빨</b>${preferences}<a href="#top">맨 위로 ↑</a></footer>
    <script src="${asset('reading.js')}"></script></body></html>`
    return {path:c.path,html}
  }

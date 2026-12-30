@@ -156,6 +156,13 @@ function pageHeading(content,cached,attrs=''){
  const tag=cached?'div':'h1'
  return `<${tag}${cached?' data-page-heading':''}${attrs}>${content}</${tag}>`
 }
+const analytics=live&&site==='https://rocketboybelly.com'
+const analyticsTag=analytics?'<script defer src="'+asset('analytics.js')+'"></script>':''
+const preferences=analytics?'<button id="stats-settings" hidden aria-controls="stats-choice">방문 분석 설정</button>':''
+const consent=analytics?`<div class="wrap" id="stats-choice" hidden role="region" aria-label="방문 분석 설정" data-nosnippet>
+ <p>장비 선택에 도움이 된 글을 알아보려고 Google 애널리틱스 쿠키로 유입 경로, 페이지 조회와 버튼 클릭을 분석해요. 거절해도 모든 기능을 쓸 수 있어요. 하단에서 언제든 바꿀 수 있어요.</p>
+ <div><button id="stats-no">거절</button><button id="stats-yes">동의</button></div>
+</div>`:''
 function header(reading=false){
  const section=reading?'blog':'gear'
  return `<header><div class="wrap">${brand}
@@ -163,7 +170,7 @@ function header(reading=false){
  <a data-nav data-tab="gear" ${section==='gear'?'aria-current="true"':''} href="${href()}">장비</a>
  <a data-nav data-tab="blog" ${section==='blog'?'aria-current="true"':''} href="${preview?'#blog':'/blog/'}">블로그</a></nav>
  ${reading?'':`<label class="search js">${icon('search')}<input type="search" placeholder="장비와 블로그 검색" aria-label="장비와 블로그 검색" autocomplete="off"></label>`}
- <a class="channel" aria-label="유튜브 채널" href="${channel}" ${external}>${play}<span>유튜브 채널</span> ${icon('out')}</a></div></header>`
+ <a class="channel" aria-label="유튜브 채널" href="${channel}" ${external}>${play}<span>유튜브 채널</span> ${icon('out')}</a></div></header>${consent}`
 }
 function catalog(cached=false){
  return `<section id="catalog" aria-labelledby="catalog-title">
@@ -221,7 +228,7 @@ function article(p,cached=false){
  const other=p.slug==='shaker' && p.other && offers.get('shakerBlack')
  const aff=offer || other
  const variant=bottom=>other
-   ? `<a${bottom?' class="other"':''} ${sponsored(other)}>${esc(bottom?p.other.label:p.other.button)} ${icon('out')}</a>`
+   ? `<a${bottom?' class="other"':''} ${sponsored(other)} data-placement="${bottom?'bottom':'top'}" data-option="black">${esc(bottom?p.other.label:p.other.button)} ${icon('out')}</a>`
    : pending(p.other.label)
  return `<article tabindex="-1" data-id="${p.slug}">
  <div class="trail"><a class="back" data-nav href="${href()}">${icon('back')} 장비 목록</a>
@@ -232,7 +239,7 @@ function article(p,cached=false){
  ${visual(p,true,true)}
  <div class="caption"><b>${esc(p.product)}</b><small>${esc(p.option)}</small>${p.optionNotice?'<small class="optionNotice">'+esc(p.optionNotice)+'</small>':''}</div>
  <div class="purchase">
- ${offer?`<a class="shop" ${sponsored(offer)} aria-label="제품 구경하기 · ${esc(p.product)} ${esc(p.option)} · 쿠팡 새 탭">${icon('bag')}<span>제품 구경하기</span><small>쿠팡 ${icon('out')}</small></a>`:pending()}
+ ${offer?`<a class="shop" ${sponsored(offer)} data-placement="top" data-option="${p.other?'raspberry':'standard'}" aria-label="제품 구경하기 · ${esc(p.product)} ${esc(p.option)} · 쿠팡 새 탭">${icon('bag')}<span>제품 구경하기</span><small>쿠팡 ${icon('out')}</small></a>`:pending()}
  ${p.other?'<div class="variant"><small>'+esc(p.other.availability)+'</small>'+variant(false)+'</div>':''}
  </div></div>
  <div class="story">
@@ -247,7 +254,7 @@ function article(p,cached=false){
  <div class="tip"><img src="${asset('assets/coach.webp')}" width="62" height="62" alt="" loading="lazy"><div><b>조교의 한마디</b><p>${esc(p.note)}</p>${moment(p,2)}</div></div>
  <div class="source" id="product" tabindex="-1"><div><strong>${esc(p.product)}</strong><small>${esc(p.option)}${p.model?' · '+esc(p.model):''}</small>${p.difference?'<p class="option">'+esc(p.difference)+'</p>':''}</div>
  ${aff?'<span data-nosnippet>'+notice+'</span>':''}
- ${offer?`<a ${sponsored(offer)}>${p.other?'라즈베리 상품 정보':'쿠팡에서 구성 확인하기'} ${icon('out')}</a>`:pending(p.other?'라즈베리':'')}
+ ${offer?`<a ${sponsored(offer)} data-placement="bottom" data-option="${p.other?'raspberry':'standard'}">${p.other?'라즈베리 상품 정보':'쿠팡에서 구성 확인하기'} ${icon('out')}</a>`:pending(p.other?'라즈베리':'')}
  ${p.other?variant(true):''}</div>
  ${p.videos.length?'<section class="films" id="videos" tabindex="-1"><h2>'+play+' 영상으로 보기</h2>'+p.videos.map(([type,label,url])=>'<a href="'+esc(yt+url)+'" '+external+'><b>'+esc(type)+'</b><span>'+esc(label)+'</span>'+icon('out')+'</a>').join('')+'</section>':''}
  <section class="evidence"><h2>확인한 자료</h2>
@@ -259,7 +266,7 @@ function article(p,cached=false){
  </div></div></article>`
 }
 const verification=['google-site-verification','naver-site-verification'].map((name,i)=>{const code=env[i?'NAVER_SITE_VERIFICATION':'GOOGLE_SITE_VERIFICATION'];return live&&code?'<meta name="'+name+'" content="'+esc(code)+'">':''}).join('')
-const blog=journal({items,asset,href,site,live,preview,icon,play,external,yt,header,notice,esc,json,pageHeading,verification,
+const blog=journal({items,asset,href,site,live,preview,icon,play,external,yt,header,analyticsTag,preferences,notice,esc,json,pageHeading,verification,
  image:illustration})
 function render(p){
  const chosen=p||items[0]
@@ -268,7 +275,7 @@ function render(p){
  if(preview)data.push(...blog.entries.map(e=>e.route))
  return `<!doctype html><html lang="ko" class="${p?'detail':'home'}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#fffcf3"><meta http-equiv="x-dns-prefetch-control" content="off">
+${analyticsTag}<meta name="theme-color" content="#fffcf3"><meta http-equiv="x-dns-prefetch-control" content="off">
 <title>${esc(title(p))}</title><meta name="description" content="${esc(p?.description||desc)}">
 ${live?'<link rel="canonical" href="'+site+pathFor(p)+'">'+verification:'<meta name="robots" content="noindex,nofollow">'}
 <meta property="og:title" content="${esc(title(p))}"><meta property="og:description" content="${esc(p?.description||desc)}">
@@ -280,7 +287,7 @@ ${live?'<meta property="og:url" content="'+site+pathFor(p)+'"><meta property="og
 ${preview?'<style>'+text('style.css')+text('packing.css')+'</style>':'<link rel="stylesheet" href="'+asset('style.css')+'">'}
 </head><body id="top">${header()}
 <main class="wrap">${p?article(p):catalog()}</main>
-<footer class="wrap"><b>© 장비빨</b><a href="#top" id="up">맨 위로 ↑</a></footer>
+<footer class="wrap"><b>© 장비빨</b>${preferences}<a href="#top" id="up">맨 위로 ↑</a></footer>
 ${p?'<template id="home">'+catalog(true)+'</template>':''}
 ${deck.filter(x=>x!==p).map(x=>'<template id="'+x.slug+'">'+article(x,true)+'</template>').join('')}
 ${preview?blog.entries.map(e=>'<template id="'+e.route.slug+'">'+e.main+'</template>').join(''):''}
