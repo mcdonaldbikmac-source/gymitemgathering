@@ -1,8 +1,8 @@
 {
   "home": {
     "datePublished": "2026-12-28",
-    "dateModified": "2026-12-29",
-    "digest": "871f95b46ec0e8283a7f234860566d256010e558ef25357f334e5f6193b24d6a"
+    "dateModified": "2026-12-30",
+    "digest": "5ad8e844d7e905bb02b56bf9bd9b7d40689d0ce3cfc0593942b1e166388c1aeb"
   },
   "ankle": {
     "datePublished": "2026-12-28",
@@ -41,12 +41,17 @@
   },
   "pouch": {
     "datePublished": "2026-12-28",
-    "dateModified": "2026-12-28",
-    "digest": "608a4927baf620a9a1efb170a41c900280793445b1e2444cea69b4877806b798"
+    "dateModified": "2026-12-30",
+    "digest": "46b86e4fd6fb345c31c7d082ab320f04c5146aa9197cfa2c34e1421cfbaf330c"
   },
   "rice": {
     "datePublished": "2026-12-29",
     "dateModified": "2026-12-29",
     "digest": "45fe3d883aff39136786fe6ee346c0b29288e8033bf2ebfcec4e16f850f2d990"
+  },
+  "bag": {
+    "datePublished": "2026-12-30",
+    "dateModified": "2026-12-30",
+    "digest": "6dae8c75a539642cb367148ac36ce0c6e5ec1165144bffc1beffcaa399436123"
   }
 }
