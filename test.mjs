@@ -1,4 +1,5 @@
 import './test-signals.mjs'
+import {runInNewContext} from 'node:vm'
 import './test-analytics.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -18,7 +19,7 @@ const html=path=>read(join(tmp,'dist',path),'utf8')
 const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
 let server
 try{
- for(const file of ['analytics.js','blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ for(const file of ['analytics.js','blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','search.js','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
@@ -43,11 +44,11 @@ try{
    assert.doesNotMatch(html(route+'index.html'),/(?:src|srcset|href)="[^"]*Photo\./)
  }
  const blog='blog/packing/index.html'
- const slugs=['beginner','packing','shared','homegym','shaker','hipthrust','pullup']
+ const slugs=['curl','beginner','packing','shared','homegym','shaker','hipthrust','pullup','roller']
  const blogRoutes=['/blog/',...slugs.map(s=>'/blog/'+s+'/')]
  const hub=html('blog/index.html')
- assert.equal((hub.match(/class="browse"/g)||[]).length,7)
- assert(hub.includes('장비빨 블로그')&&hub.includes('질문 35개'))
+ assert.equal((hub.match(/class="browse"/g)||[]).length,slugs.length)
+ assert(hub.includes('장비빨 블로그')&&hub.includes('질문 '+slugs.length*5+'개'))
  const sheet=allAssets.find(name=>name.startsWith('packing.')&&name.endsWith('.css'))
  assert(sheet&&html(blog).includes('/assets/'+sheet)&&!html('index.html').includes(sheet))
  // Count only resources referenced by active markup, excluding inert templates, hover photos and social metadata.
@@ -95,6 +96,31 @@ try{
  const titles=new Set(),videoIds=new Set(),descriptions=new Set()
  let moments=0
  assert.equal((html('sitemap.xml').match(/<loc>/g)||[]).length,routes.length+blogRoutes.length)
+ assert(!html('sitemap.xml').includes('Photo.')&&html('sitemap.xml').includes('<image:loc>'))
+ assert.equal((hub.match(/class="guide-group"/g)||[]).length,3)
+ assert(html('gear/bag/index.html').includes('href="/blog/packing/#faq4"'))
+ const paths=[...routes,...blogRoutes]
+ const rendered=new Map(paths.map(path=>[path,html(path.slice(1)+'index.html').split('<template')[0]]))
+ const incoming=new Set()
+ let internal=0
+ for(const [path,markup] of rendered){
+   for(const [,href] of markup.matchAll(/<a [^>]*href="([^"]+)"/g)){
+     const dest=new URL(href,url+path)
+     if(dest.origin!==new URL(url).origin)continue
+     const target=rendered.get(dest.pathname)
+     assert(target,path+' → '+href)
+     if(dest.hash)assert(target.includes('id="'+dest.hash.slice(1)+'"'),path+' → '+href)
+     if(path!==dest.pathname)incoming.add(dest.pathname)
+     internal++
+   }
+ }
+ assert.equal(incoming.size,paths.length)
+ for(const pattern of [/<title>(.+?)<\/title>/,/<meta name="description" content="([^"]+)"/]){
+   assert.equal(new Set([...rendered.values()].map(page=>page.match(pattern)[1])).size,paths.length)
+ }
+ console.log('내부 링크와 문답 위치',internal,'건, 제목과 설명',paths.length,'개 중복 없음')
+ const bandPage=html('blog/pullup/index.html')
+ assert(bandPage.includes('t=26s')&&bandPage.indexOf('t=26s')<bandPage.indexOf('href="/gear/pullup/"'))
  const story=html(blog), copy=JSON.parse(read('packing.json'))
  checkHeadings(story)
  assert.equal(copy.sections.length,5)
@@ -116,8 +142,8 @@ try{
  assert(html('assets/'+sheet).includes('calc(100% * 40 / 51)'))
  assert(!html('assets/'+sheet).includes('aside{display:none'))
  assert.equal((story.match(/class="refnote"/g)||[]).length,3)
- assert.equal((story.match(/data-jump href="#faq/g)||[]).length,5)
- const cards=story.split('class="quick"')[1].split('<section')[0]
+ assert.equal((story.split('class="itinerary"')[1].match(/data-jump href="#faq/g)||[]).length,5)
+ const cards=story.split('class="quick"')[1].split('class="closeup"')[0]
  assert.equal((cards.match(/data-nav/g)||[]).length,3)
  assert(!cards.includes('#faq'))
  assert(story.includes('href="/gear/pad/#tool"')&&html('gear/pad/index.html').includes('id="tool"'))
@@ -125,7 +151,12 @@ try{
  assert(story.includes(copy.calculation)&&post.url===url+'/blog/packing/')
  assert.equal(post.mainEntityOfPage,post.url)
  assert.equal(post.description,copy.description)
- assert.equal(post.citation.length,4)
+ assert.equal(post.citation.length,6)
+ assert.deepEqual(copy.sizes.map(r=>[r.size,r.capacity,r.dimensions]),[['XS','25L','38 × 25.4 × 25.4'],['S','41L','51 × 28 × 28']])
+ for(const row of copy.sizes){
+   assert(post.citation.includes(row.url)&&new URL(row.url).hostname==='www.nike.com')
+   assert(story.split('id="faq4"')[1].split('</section>')[0].includes(row.dimensions))
+ }
  for(const match of story.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g))assert(allAssets.includes(match[1].slice(8)))
  for(const dest of story.matchAll(/href="(\/gear\/\w+\/)(?:#tool)?"/g))assert(routes.includes(dest[1]))
  for(const text of [...copy.cards,...copy.tips,...copy.scale,copy.scaleNote])assert(story.includes(text))
@@ -141,6 +172,8 @@ try{
      assert.equal(story.split(dest).length-1,2)
      assert(section.includes('href="'+product.reference+'"')&&section.includes(copy.materials[i]))
      assert(post.citation.includes(product.reference))
+    }else if(i===4){
+     assert.deepEqual([...section.matchAll(/<a href="([^"]+)"/g)].map(m=>m[1]),copy.sizes.map(row=>row.url))
    }else assert(!section.includes('<a '))
  }
  for(const path of ['index.html','gear/bag/index.html','gear/pouch/index.html'])assert(html(path).split('<template')[0].includes('href="/blog/packing/"'))
@@ -154,16 +187,26 @@ try{
    assert(page.includes('rel="canonical" href="'+url+path+'"')&&html('sitemap.xml').includes('<loc>'+url+path+'</loc>'))
    const ld=JSON.parse(page.split('type="application/ld+json">')[1].split('</script>')[0])
    assert.equal(ld.url,url+path)
-   if(path==='/blog/'){assert.equal(ld.mainEntity.itemListElement.length,7);continue}
+   if(path==='/blog/'){assert.equal(ld.mainEntity.itemListElement.length,slugs.length);continue}
    assert(hub.includes('href="'+path+'"')&&html('index.html').split('<template')[0].includes('href="'+path+'"'))
    const slug=path.split('/')[2], c=slug==='packing'?copy:JSON.parse(read('posts/'+slug+'.json'))
    assert.equal(ld.headline,c.title)
    assert.equal(ld.dateCreated,c.written)
    assert.equal(ld.description,c.description)
    assert.equal(ld['@type'],'BlogPosting')
-   assert.equal(page.split(disclosure).length,2)
+   assert.equal(page.split(disclosure).length,slug==="roller"?1:2)
    assert.equal(c.sections.length,5)
    assert(page.includes('class="next-guide" data-nav href="/blog/')&&!page.includes('class="next-guide" data-nav href="'+path+'"'))
+   assert.equal(ld.dateModified,c.modified)
+   assert.equal(ld.datePublished,c.published)
+   assert(html('sitemap.xml').includes('<loc>'+url+path+'</loc><lastmod>'+(c.modified||c.published||c.written)+'</lastmod>'))
+   if(slug==='roller'){
+     assert(!page.includes('class="quick"')&&!page.includes('link.coupang.com')&&ld.citation.length===4)
+     assert.equal((page.match(/<meter /g)||[]).length,6)
+   }else assert(page.indexOf('id="faq4"')<page.indexOf('class="quick"'))
+   for(const [i,label] of c.shortcuts||[]){
+     assert(c.sections[i]&&page.split('class="kit"')[0].includes('href="#faq'+i+'">'+label))
+   }
    assert(page.includes('class="cover"')&&page.includes(c.lead)&&page.includes(c.answer))
    for(const [i,s] of c.sections.entries()){
      assert(!seenQuestions.has(s.q))
@@ -177,10 +220,19 @@ try{
      }
    }
    for(const ref of ld.citation)assert(page.includes('href="'+ref.replaceAll('&','&amp;')+'"'))
-   assert.equal(ld.citation.filter(x=>x.includes('youtube.com/watch?')).length,1)
+   assert.equal(ld.citation.filter(x=>x.includes('youtube.com/watch?')).length,slug==='roller'?0:1)
  }
- assert.equal(seenQuestions.size,35)
- console.log('블로그 목록과 글 7편, 문답 35개, 대표 주소, 출처와 영상 연결 확인')
+ assert.equal(seenQuestions.size,slugs.length*5)
+ console.log('블로그 목록과 글',slugs.length,'편, 문답',seenQuestions.size,'개, 대표 주소, 출처와 영상 연결 확인')
+ const nav=html('index.html').split('class="guide-links"')[1].split('</nav>')[0]
+ assert(nav.includes('href="/blog/pullup/">풀업밴드 사용법'))
+ assert(html('blog/pullup/index.html').split('id="faq2"')[1].split('</section>')[0].includes('보조 강도'))
+ for(const slug of ['packing','beginner','roller'])assert(nav.includes('href="/blog/'+slug+'/"'))
+ assert(html('gear/armblaster/index.html').split('<template')[0].includes('href="/blog/curl/"'))
+ assert(html('blog/curl/index.html').includes('href="/gear/armblaster/"'))
+ for(const [path,term] of [['gear/bag','나이키 더플백'],['blog/packing','헬스가방'],['blog/curl','덤벨 컬'],['blog/pullup','풀업밴드']]){
+   assert(html(path+'/index.html').includes('<title>'+term))
+ }
  assert.equal(new Set(items.map(p=>p.slug)).size,items.length)
  for(const [i,path] of routes.entries()){
    const page=html(path+'index.html')
@@ -207,7 +259,13 @@ try{
      assert(visible.includes('placeholder="장비와 블로그 검색"'))
      assert(visible.includes('aria-label="장비와 블로그 검색"'))
      assert.equal((visible.match(/class="card"/g)||[]).length,items.length)
+     const terms=runInNewContext(read('search.js','utf8')+';catalogTerms')
      const searches = [
+       ["헬스용품",...items.map(p=>p.slug)],["헬스가방 추천","bag"],["헬스 가방추천","bag"],
+       ["풀업밴드 추천","pullup","powerband"],["풀업밴드추천","pullup","powerband"],
+       ["헬스용품 풀업 밴드 고르는 법","pullup","powerband"],["헬스 스트랩 추천"],["없는상품 추천"],
+       ["운동가방","bag"],["운동 가방","bag"],["나이키 더플백 XS"],["나이키더플백XS"],["나이키 더플백 S","bag"],["나이키더플백","bag"],["운동가방 신발칸","bag"],["덤벨컬","armblaster"],
+       ["헬스스트랩"],["프로틴쉐이커","shaker"],
        ["풀업밴드 색상과 강도", "powerband"],
        ["턱걸이 보조밴드 발걸이", "pullup"],
        ["킥백 스트랩 한 개와 두 개", "ankle"],
@@ -226,9 +284,15 @@ try{
      const index=new Map(Array.from(visible.matchAll(/data-slug="([^"]+)"[^>]* data-search="([^"]*)"/g),
        ([,slug,s])=>[slug,s.normalize('NFC').toLowerCase().replace(/\s/g,'')]))
      for(const [query,...targets] of searches){
-       const words=query.toLowerCase().split(' ')
+       const words=terms(query)
        const found=[...index.keys()].filter(slug=>words.every(word=>index.get(slug).includes(word)))
        assert.deepEqual(found.sort(),targets.sort(),query)
+     }
+     const articles=[...visible.matchAll(/data-words="([^"]+)" data-gear="[^"]*" href="([^"]+)">([^<]+)/g)]
+     assert.equal(articles.length,slugs.length)
+     for(const [query,path] of [['헬스가방 추천','packing'],['풀업밴드 추천','pullup'],['헬스용품',''],['25L','packing'],['나이키 더플백 XS','packing'],['나이키더플백XS','packing'],['풀업밴드 사용법','pullup'],['폼롤러 사이즈','roller'],['EPP 폼 롤러','roller']]){
+       const hits=articles.filter(([,tags,,title])=>terms(query).every(w=>(tags+title).toLowerCase().replace(/\s/g,'').includes(w)))
+       assert(path?hits.some(m=>m[2]==='/blog/'+path+'/'):hits.length===slugs.length,query)
      }
      assert(!visible.includes('class="shop"'))
      assert.equal(schema['@graph'][2].itemListElement.length,items.length)
@@ -263,6 +327,8 @@ try{
      assert(visible.includes('<h1>'+p.title+'</h1>'))
      assert(visible.includes('<title>'+guides[p.slug].title+' | 장비빨</title>'))
      assert(visible.includes('<p class="lead">'+p.summary+'</p>'))
+     const order=['class="ad"','<h1','class="lead"','class="portrait"','class="shop"','class="story"'].map(x=>visible.indexOf(x))
+     assert(order.every((x,i)=>x>=0&&(!i||order[i-1]<x)),p.slug+' '+order)
      assert(visible.includes('alt="'+p.alt+'"'))
      assert(visible.includes('name="description" content="'+description+'"'))
      assert(visible.includes('property="og:description" content="'+description+'"'))
@@ -413,7 +479,7 @@ try{
      }
    }
  }
- console.log('운영 19개 경로와 미리보기 분리, 11개 옵션 상하단 측정 구분 확인')
+ console.log('운영',routes.length+blogRoutes.length,'개 경로와 미리보기 분리,',Object.keys(offers).length,'개 옵션 상하단 측정 구분 확인')
  const saveOffers=value=>write(join(tmp,'offers.json'),JSON.stringify(value))
  for(const patch of [{subId:'default'},{originalUrl:offers.pad.originalUrl},{shortenUrl:offers.ankle.originalUrl},{shortenUrl:offers.pad.shortenUrl},{shortenUrl:offers.ankle.shortenUrl+'?other=1'}]){
    saveOffers({...offers,ankle:{...offers.ankle,...patch}})
@@ -439,6 +505,7 @@ try{
    const id=slug==='packing'?slug:'post_'+slug
    assert(preview.includes('<template id="'+id+'">')&&preview.includes('href="#'+id+'"'))
  }
+ assert(preview.includes('href="#post_pullup"'))
  assert(preview.includes('href="#packing"')&&preview.includes('<template id="packing">'))
  checkAnkle(preview.split('<template id="ankle">')[1].split('</template>')[0])
  assert(!preview.includes('/assets/'))

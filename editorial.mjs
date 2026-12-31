@@ -1,3 +1,4 @@
+import {featuredGuides} from './blog.mjs'
 import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -46,7 +47,7 @@ export function prepare(items,{record=false,publish=[]}={}){
    p.guide={title:g.title,description:g.description,links,shorts:g.shorts,example:g.example,measurement:m}
    dates[p.slug]=stamp(p.slug,[body,p.guide,byId.get(p.related)?.title])
  }
- dates.home=stamp('home',items.filter(p=>dates[p.slug].datePublished).map(p=>[p.slug,p.name,p.product,p.activity,p.groups,p.moves,p.question]))
+ dates.home=stamp('home',[featuredGuides,items.filter(p=>dates[p.slug].datePublished).map(p=>[p.slug,p.name,p.product,p.activity,p.groups,p.moves,p.question])])
  if(record)writeFileSync('editorial.json',JSON.stringify(history,null,2)+'\n')
  return dates
 }

@@ -32,7 +32,7 @@
    const raw=input.value.trim()
    const episode=/^(?:ep\.?\s*)?0*([1-9]\d*)(?:화)?$/i.exec(raw)
    const byEpisode=episode&&(/[a-z화]/i.test(raw)||episode[1].length===1||cards.some(a=>a.dataset.episode===episode[1]))
-   const words=raw.split(/\s+/).map(clean)
+   const words=catalogTerms(raw)
    let count=0
    cards.forEach((a,i)=>{
      const match=byEpisode ? a.dataset.episode===episode[1] : words.every(w=>index[i].includes(w))
@@ -46,12 +46,12 @@
      a.hidden=!searching||!inGroup||!!byEpisode||!words.every(w=>text.includes(w))
      if(!a.hidden)hits++
    }
-   home.querySelector('.journal').hidden=searching
+   home.querySelector('.guide-links').hidden=searching
    matches.hidden=!hits
    matches.querySelector('h2 span').textContent=hits+'편'
    home.querySelector('.shelfhead h2').hidden=!!hits&&!count
    home.querySelector('#total').textContent=count
-   home.querySelector('#selection').textContent=cat!=='전체'?cat:raw?'장비 검색 결과':'전체 장비'
+   home.querySelector('#selection').textContent=cat!=='전체'?cat:raw?'장비 검색 결과':'운동별 헬스용품'
    select.value=[...select.options].some(o=>o.value===cat)?cat:''
    home.querySelector('#announce').textContent='장비 '+count+'개, 블로그 '+hits+'편'
    home.querySelector('#empty').hidden=count+hits>0
