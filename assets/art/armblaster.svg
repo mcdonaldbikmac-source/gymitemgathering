@@ -1,0 +1,26 @@
+<svg viewBox="0 0 360 285" width="480" height="380" xmlns="http://www.w3.org/2000/svg">
+<title>암 블래스터의 목 끈과 팔 뒤 받침판을 보여 주는 개념도</title>
+<defs>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff284"/><stop offset=".25" stop-color="#ffdc33"/><stop offset="1" stop-color="#ffb517"/></linearGradient>
+ <linearGradient id="strap" x2="0" y2="1"><stop stop-color="#5a6878"/><stop offset="1" stop-color="#263249"/></linearGradient>
+</defs>
+<ellipse cx="181" cy="260" rx="136" ry="10" fill="#102237" opacity=".14"/>
+<g stroke-linecap="round" stroke-linejoin="round">
+ <path d="M100 195 130 74Q140 34 180 34T230 74L260 195" fill="none" stroke="#101e39" stroke-width="22"/>
+ <path d="M100 195 130 74Q140 34 180 34T230 74L260 195" fill="none" stroke="#455570" stroke-width="12"/>
+ <path d="M102 193 132 74M228 74l30 119" fill="none" stroke="#93a4b8" stroke-dasharray="3 6" stroke-width="2"/>
+ <g stroke="#101e39" stroke-width="5">
+  <path d="M123 54Q132 16 180 15Q228 16 237 54L216 66Q207 46 180 46Q153 46 144 66Z" fill="url(#strap)"/>
+  <path d="M143 33Q175 10 216 33" fill="none" stroke="#8a9cb5" stroke-width="3"/>
+  <g transform="rotate(14 120 112)"><rect x="104" y="100" width="32" height="24" rx="4" fill="#76859b"/><path d="M106 112h28" fill="none"/></g>
+  <g transform="rotate(-14 240 112)"><rect x="224" y="100" width="32" height="24" rx="4" fill="#76859b"/><path d="M226 112h28" fill="none"/></g>
+  <path d="M19 161Q64 196 104 173Q179 144 256 173Q296 196 341 161V215Q298 255 253 234Q180 204 107 234Q62 255 19 215Z" fill="#df8400"/>
+  <path d="M19 153Q60 185 104 163Q180 135 256 163Q300 185 341 153V205Q299 237 256 217Q180 188 104 217Q61 237 19 205Z" fill="url(#gold)"/>
+  <path d="M32 169Q57 183 80 178M118 166Q180 145 242 166M280 178Q304 183 328 169" fill="none" stroke="#fff9ca" stroke-width="5"/>
+  <path d="M26 153Q58 175 94 161L91 178Q53 190 26 169Z M334 153Q302 175 266 161L269 178Q307 190 334 169Z" fill="url(#strap)"/>
+  <path d="M102 205 116 199M244 199 258 205" fill="none" stroke="#f8a219"/>
+ </g>
+ <g stroke="#101e39" stroke-width="4" fill="#fff3c2"><circle cx="112" cy="186" r="5"/><circle cx="248" cy="186" r="5"/></g>
+ <g stroke="#173f85" stroke-width="5" fill="none"><path d="M45 98v38m-10-11 10 11 10-11M315 98v38m-10-11 10 11 10-11"/></g>
+</g>
+</svg>

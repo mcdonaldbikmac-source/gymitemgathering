@@ -13,7 +13,7 @@ export const blogPaths=['/blog/',...posts.map(c=>c.path)]
 const clips={packing:['pouch',65],beginner:['bag',62],pullup:['pullup',10],shared:['ankle',33],shaker:['shaker',47],hipthrust:['pad',23],homegym:['collar',16]}
 const calculators={pad:'40cm 바패드를 넣고 남는 길이 계산하기',ankle:'스트랩을 감는 횟수 비교하기',collar:'마구리를 몇 번 만지는지 계산하기',shaker:'가루 수납통이 몇 개 필요한지 계산하기'}
 const more={beginner:'packing',packing:'shaker',shaker:'beginner',pullup:'shared',shared:'hipthrust',hipthrust:'homegym',homegym:'packing'}
-const byProduct={rice:'shaker',droppin:'shared',ankle:'shared',pouch:'packing',bag:'packing',pad:'hipthrust',collar:'homegym',shaker:'shaker',pullup:'pullup',powerband:'pullup'}
+const byProduct={armblaster:'shared',rice:'shaker',droppin:'shared',ankle:'shared',pouch:'packing',bag:'packing',pad:'hipthrust',collar:'homegym',shaker:'shaker',pullup:'pullup',powerband:'pullup'}
 const keywords={beginner:'처음 헬린이 준비물 등록 운동복 수건 실내화',packing:'운동화 수납 헬스가방 짐백 출퇴근 신발칸 젖은 옷',shared:'공용 개인용 킥백 발목 띠 하체',pullup:'풀업밴드 파워밴드 강도',hipthrust:'힙패드 사물함 하체 운동',homegym:'마구리 50mm 원판 교체',shaker:'쉐이커 보틀 프로틴 세척 설거지 지퍼백 수납통 가루'}
 export function journal({items,asset,href,site,live,preview,icon,play,external,yt,header,analyticsTag,preferences,notice,esc,json,pageHeading,verification,image}){
  const product=slug=>items.find(p=>p.slug===slug)

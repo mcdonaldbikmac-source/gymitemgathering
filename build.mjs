@@ -55,7 +55,7 @@ const icon=n=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d=
 const play='<svg aria-hidden="true" width="22" height="16" viewBox="0 0 22 16"><rect width="22" height="16" rx="5" fill="#ed3434"/><path d="M9 4.5v7L15 8Z" fill="white"/></svg>'
 const pathFor=p=>p?'/gear/'+p.slug+'/':'/'
 const href=p=>preview?'#'+(p?.slug||'home'):pathFor(p)
-const thumb=p=>asset('assets/'+p.slug+'.webp')
+const thumb=p=>p.slug==='armblaster'?asset('assets/art/armblaster.svg'):asset('assets/'+p.slug+'.webp')
 function illustration(p){
  const vector='assets/art/'+p.slug+'.svg'
  return existsSync(vector)?asset(vector):thumb(p)
@@ -142,7 +142,7 @@ function visual(p,priority=false,detail=false){
  </div>`
 }
 const groups=[
- ['전체','grid'],['하체 운동','squat'],['등 운동','pull'],['바벨 운동','barbell'],['머신 운동','machine'],['운동 전후','bottle']
+ ['전체','grid'],['하체 운동','squat'],['등 운동','pull'],['바벨 운동','barbell'],['머신 운동','machine'],['팔 운동','grid'],['운동 전후','bottle']
 ]
 const workouts=[...new Set(items.flatMap(p=>p.moves))]
 const belongs=(p,cat)=>cat==='전체'||p.moves.includes(cat)||p.groups.includes(cat)
