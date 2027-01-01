@@ -1,6 +1,5 @@
 import './test-signals.mjs'
 import {runInNewContext} from 'node:vm'
-import './test-analytics.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createServer} from 'node:http'
@@ -19,7 +18,7 @@ const html=path=>read(join(tmp,'dist',path),'utf8')
 const run=(env={},args=[])=>execFileSync(process.execPath,['build.mjs',...args],{cwd:tmp,env,stdio:'pipe'})
 let server
 try{
- for(const file of ['analytics.js','blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','search.js','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
+ for(const file of ['blog.mjs','posts','reading.js','packing.json','packing.css','build.mjs','serve.mjs','tools.js','signals.js','tools.css','guides.json','measurements.json','editorial.mjs','editorial.json','assets','vercel.json','search.js','client.js','products.json','offers.json','style.css'])cpSync(file,join(tmp,file),{recursive:true})
  run({SITE_URL:url,VERCEL_ENV:'preview'})
  for(const p of ['',...items.map(x=>'gear/'+x.slug+'/')])assert(html(p+'index.html').includes('noindex'))
  assert(!html('sitemap.xml').includes(url))
@@ -194,7 +193,7 @@ try{
    assert.equal(ld.dateCreated,c.written)
    assert.equal(ld.description,c.description)
    assert.equal(ld['@type'],'BlogPosting')
-   const independent=['roller','straps'].includes(slug)
+   const independent=slug==='straps'
    assert.equal(page.split(disclosure).length,independent?1:2)
    assert.equal(c.sections.length,5)
    assert(page.includes('class="next-guide" data-nav href="/blog/')&&!page.includes('class="next-guide" data-nav href="'+path+'"'))
@@ -206,8 +205,22 @@ try{
      assert(c.sections.every(s=>s.source&&ld.citation.includes(s.source[1])))
      assert(page.includes('href="/blog/pullup/"'))
    }else if(slug==='roller'){
-     assert(!page.includes('class="quick"')&&!page.includes('link.coupang.com')&&ld.citation.length===4)
-     assert.equal((page.match(/<meter /g)||[]).length,6)
+     assert(page.includes('class="quick"')&&!page.includes('link.coupang.com')&&ld.citation.length===5)
+     assert.equal((page.match(/<meter /g)||[]).length,7)
+     const endView=page.split('id="faq1"')[1].split('</section>')[0]
+     assert(endView.includes('class="roller-ends"')&&endView.includes('href="/blog/packing/#faq4"'))
+     assert.deepEqual([...endView.matchAll(/<circle cx="80" cy="80" r="([.0-9]+)"/g)].map(m=>Number(m[1])),[47.5,75])
+     for(const t of ['지름 9.5cm','지름 15cm','5.5cm','피치코랄','STANDARD HYROX'])assert(endView.includes(t))
+     for(const i of [1,3])assert(page.split('id="faq4"')[1].split('</section>')[0].includes('data-jump href="#faq'+i+'"'))
+     assert(!page.includes('coupang.com')&&page.includes('href="/gear/roller/">멜킨 미니 폼롤러</a>'))
+     const roller=items.find(p=>p.slug==='roller')
+     assert.equal(roller.episode,13)
+     assert.equal(roller.videos[0][2],'watch?v=LAnfliyEuQg')
+     assert.deepEqual(roller.chapters.map(row=>row[0]),[74,102,49])
+     assert(endView.includes('href="https://www.youtube.com/watch?v=LAnfliyEuQg&amp;t=102s"'))
+     const product=html('gear/roller/index.html').split('<template')[0]
+     assert(product.includes('href="/blog/roller/#faq1"')&&product.includes('리뉴얼 전후 상품'))
+     assert(product.includes('class="unit">9.5cm</span>')&&!product.includes('data-photo='))
    }else assert(page.indexOf('id="faq4"')<page.indexOf('class="quick"'))
    for(const [i,label] of c.shortcuts||[]){
      assert(c.sections[i]&&page.split('class="kit"')[0].includes('href="#faq'+i+'">'+label))
@@ -278,6 +291,8 @@ try{
        ["헬스용품 풀업 밴드 고르는 법","pullup","powerband"],["헬스 스트랩 추천"],["없는상품 추천"],
        ["운동가방","bag"],["운동 가방","bag"],["나이키 더플백 XS"],["나이키더플백XS"],["나이키 더플백 S","bag"],["나이키더플백","bag"],["운동가방 신발칸","bag"],["덤벨컬","armblaster"],
        ["헬스스트랩"],["프로틴쉐이커","shaker"],
+       ["미니 폼롤러","roller"],["멜킨폼롤러","roller"],["피치코랄 30cm","roller"],
+       ["폼롤러 15cm"],["폼롤러 90cm"],["블랙롤"],["EPP 폼롤러"],
        ["풀업밴드 색상과 강도", "powerband"],
        ["턱걸이 보조밴드 발걸이", "pullup"],
        ["킥백 스트랩 한 개와 두 개", "ankle"],
@@ -302,7 +317,7 @@ try{
      }
      const articles=[...visible.matchAll(/data-words="([^"]+)" data-gear="[^"]*" href="([^"]+)">([^<]+)/g)]
      assert.equal(articles.length,slugs.length)
-     for(const [query,path] of [['헬스가방 추천','packing'],['풀업밴드 추천','pullup'],['헬스용품',''],['25L','packing'],['나이키 더플백 XS','packing'],['나이키더플백XS','packing'],['풀업밴드 사용법','pullup'],['헬스 스트랩','straps'],['랫풀다운 스트랩','straps'],['헬스스트랩 추천','straps'],['초록색 풀업밴드','pullup'],['폼롤러 사이즈','roller'],['EPP 폼 롤러','roller']]){
+     for(const [query,path] of [['헬스가방 추천','packing'],['풀업밴드 추천','pullup'],['헬스용품',''],['25L','packing'],['나이키 더플백 XS','packing'],['나이키더플백XS','packing'],['풀업밴드 사용법','pullup'],['헬스 스트랩','straps'],['랫풀다운 스트랩','straps'],['헬스스트랩 추천','straps'],['초록색 풀업밴드','pullup'],['폼롤러 사이즈','roller'],['미니폼롤러','roller'],['멜킨 폼 롤러 30cm','roller'],['피치코랄 9.5cm','roller'],['블랙롤 15cm','roller'],['EPP 폼 롤러','roller']]){
        const hits=articles.filter(([,tags,,title])=>terms(query).every(w=>(tags+title).toLowerCase().replace(/\s/g,'').includes(w)))
        assert(path?hits.some(m=>m[2]==='/blog/'+path+'/'):hits.length===slugs.length,query)
      }
@@ -346,8 +361,9 @@ try{
      assert(visible.includes('property="og:description" content="'+description+'"'))
      assert(visible.includes('href="'+p.reference.replaceAll('&','&amp;')+'"'))
      assert.equal(new URL(p.reference).protocol,'https:')
-     assert(visible.includes(p.option)&&visible.includes(p.note))
-     const intro=visible.split('<div class="portrait">')[1].split('<div class="story">')[0]
+     const unitText=t=>t.replaceAll('<span class="unit">9.5cm</span>','9.5cm')
+     assert(unitText(visible).includes(p.option)&&visible.includes(p.note))
+     const intro=unitText(visible.split('<div class="portrait">')[1].split('<div class="story">')[0])
      assert(intro.includes('data-category="'+p.category+'"'))
      if(p.optionNotice)assert(intro.includes(p.optionNotice)&&intro.indexOf(p.optionNotice)<intro.indexOf('class="shop"'))
      if(drawingOnly(p)){
@@ -378,7 +394,7 @@ try{
      assert(!visible.includes('상품 링크 확인 중'))
      assert(visible.includes(p.check))
      if(p.extra)assert(visible.includes('class="supplement" href="https://www.youtube.com/'+p.videos[p.extra[1]][2]+'"'))
-     for(const [q,a] of [...p.choices,...p.criteria])assert(visible.includes(q)&&visible.includes(a))
+     for(const [q,a] of [...p.choices,...p.criteria])assert(visible.includes(q)&&unitText(visible).includes(a))
      const meta=schema['@graph'][0]
      assert.equal(meta.mainEntityOfPage,url+path)
      assert.equal(meta.headline,p.title)
@@ -477,12 +493,11 @@ try{
  const host='https://rocketboybelly.com'
  for(const mode of ['preview','production']){
    run({SITE_URL:host,VERCEL_ENV:mode})
+   assert(!readdirSync(join(tmp,'dist','assets')).some(x=>x.startsWith('analytics.')))
+   assert.doesNotMatch(read(join(tmp,'vercel.json'),'utf8'),/googletagmanager|google-analytics|analytics[.]google/i)
    for(const path of [...routes,...blogRoutes]){
      const page=html(path+'index.html')
-     const active=mode==='production'
-     assert.equal((page.match(/<script defer src="\/assets\/analytics\./g)||[]).length,Number(active))
-     assert.equal(page.includes('id="stats-choice"'),active)
-     assert.equal(page.includes('id="stats-settings"'),active)
+     assert.doesNotMatch(page,/stats-(?:choice|settings|yes|no)|방문 분석 설정|Google 애널리틱스|\/assets\/analytics\.|googletagmanager|google-analytics|G-XZP4E3SKXY/i)
      if(!path.startsWith('/gear/'))continue
      const main=page.split('<template')[0]
      for(const pos of ['top','bottom']){

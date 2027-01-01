@@ -13,7 +13,7 @@ const comparisons={
  pullup:[4,'straps',1,'랫풀다운 바에 그립형 스트랩을 감는 법'],
  beginner:[2,'packing',4,'신발을 넣을 가방, XS와 S 비교하기'],
  packing:[1,'hipthrust',2,'40cm 패드를 넣고 남는 길이 확인하기'],
- roller:[1,'packing',4,'운동가방 용량과 바깥 치수 비교하기'],
+ roller:[1,'packing',4,'운동가방 25L와 41L의 바깥 치수 비교하기'],
  homegym:[4,'roller',3,'폼롤러를 둘 선반 길이 재기'],
  hipthrust:[4,'packing',4,'운동가방 두 크기의 전체 치수 보기']
 }
@@ -24,12 +24,12 @@ export const posts=list.map(slug=>{
  return {...c,id:slug==='packing'?'packing':'post_'+slug,path:'/blog/'+slug+'/'}
 })
 export const blogPaths=['/blog/',...posts.map(c=>c.path)]
-const clips={curl:['armblaster',20],packing:['pouch',65],beginner:['bag',62],pullup:['pullup',26],shared:['ankle',33],shaker:['shaker',47],hipthrust:['pad',23],homegym:['collar',16]}
+const clips={roller:['roller',102],curl:['armblaster',20],packing:['pouch',65],beginner:['bag',62],pullup:['pullup',26],shared:['ankle',33],shaker:['shaker',47],hipthrust:['pad',23],homegym:['collar',16]}
 const calculators={pad:'40cm 바패드를 넣고 남는 길이 계산하기',ankle:'스트랩을 감는 횟수 비교하기',collar:'마구리를 몇 번 만지는지 계산하기',shaker:'가루 수납통이 몇 개 필요한지 계산하기'}
 const more={beginner:'packing',packing:'shaker',shaker:'beginner',pullup:'curl',straps:'pullup',curl:'shared',shared:'hipthrust',hipthrust:'homegym',homegym:'roller',roller:'packing'}
-const byProduct={armblaster:'curl',ankle:'shared',pouch:'packing',bag:'packing',pad:'hipthrust',collar:'homegym',shaker:'shaker',pullup:'pullup',powerband:'pullup'}
-const keywords={straps:'헬스스트랩 리프팅스트랩 렛풀다운 랫풀다운 스트랩 사용법 그립형 끈형 손목보호대 베르사그립 짐리퍼스',roller:'폼롤러 사이즈 길이 지름 소재 EVA EPP 30cm 45cm 60cm 90cm 91cm',curl:'덤벨컬 프리처컬 프리쳐컬 이두운동 암블래스터 위팔 받침 팔 운동',beginner:'처음 헬린이 준비물 등록 운동복 수건 실내화',packing:'나이키더플백 나이키 브라질리아 더플백 XS 25L S 41L 크기 사이즈 운동화 수납 헬스가방 헬스장가방 운동가방 더플백 짐백 출퇴근 신발칸 젖은 옷',shared:'공용 개인용 킥백 발목 띠 하체',pullup:'초록 초록색 색상 폭 단계 로그 시리어스 스틸 Rogue Serious Steel 사용법 발걸이형 고리형 4단계 풀업밴드 턱걸이밴드 턱걸이 보조밴드 파워밴드 강도',hipthrust:'힙패드 사물함 하체 운동',homegym:'마구리 50mm 원판 교체',shaker:'쉐이커 보틀 프로틴쉐이커 단백질쉐이커 셰이커 세척 설거지 지퍼백 수납통 가루'}
-export function journal({items,asset,href,site,live,preview,icon,play,external,yt,header,analyticsTag,preferences,notice,esc,json,pageHeading,verification,image,thumb}){
+const byProduct={roller:'roller',armblaster:'curl',ankle:'shared',pouch:'packing',bag:'packing',pad:'hipthrust',collar:'homegym',shaker:'shaker',pullup:'pullup',powerband:'pullup'}
+const keywords={straps:'헬스스트랩 리프팅스트랩 렛풀다운 랫풀다운 스트랩 사용법 그립형 끈형 손목보호대 베르사그립 짐리퍼스',roller:'폼롤러 사이즈 길이 지름 소재 미니폼롤러 휴대용폼롤러 멜킨폼롤러 멜킨스포츠 피치코랄 블랙롤 STANDARD HYROX 9.5cm 15cm EVA EPP 30cm 45cm 60cm 90cm 91cm',curl:'덤벨컬 프리처컬 프리쳐컬 이두운동 암블래스터 위팔 받침 팔 운동',beginner:'처음 헬린이 준비물 등록 운동복 수건 실내화',packing:'나이키더플백 나이키 브라질리아 더플백 XS 25L S 41L 크기 사이즈 운동화 수납 헬스가방 헬스장가방 운동가방 더플백 짐백 출퇴근 신발칸 젖은 옷',shared:'공용 개인용 킥백 발목 띠 하체',pullup:'초록 초록색 색상 폭 단계 로그 시리어스 스틸 Rogue Serious Steel 사용법 발걸이형 고리형 4단계 풀업밴드 턱걸이밴드 턱걸이 보조밴드 파워밴드 강도',hipthrust:'힙패드 사물함 하체 운동',homegym:'마구리 50mm 원판 교체',shaker:'쉐이커 보틀 프로틴쉐이커 단백질쉐이커 셰이커 세척 설거지 지퍼백 수납통 가루'}
+export function journal({items,asset,href,site,live,preview,icon,play,external,yt,header,notice,esc,json,pageHeading,verification,image,thumb}){
  const product=slug=>items.find(p=>p.slug===slug)
  const dest=(c,anchor='')=>(preview?'#'+c.id:c.path)+(anchor?(preview?'/':'#')+anchor:'')
  const hub={id:'blog',path:'/blog/',title:'헬스장 준비물과 운동별 장비 고르는 법',description:'헬스가방 신발칸과 용량, 풀업밴드 사용법, 헬스 스트랩 종류, 폼롤러 길이와 소재를 비교해 보세요. 운동할 때 생기는 질문마다 장비를 따로 살지 판단할 기준을 정리했어요.'}
@@ -59,7 +59,7 @@ export function journal({items,asset,href,site,live,preview,icon,play,external,y
    if(isHub)data.mainEntity={'@type':'ItemList',itemListElement:posts.map((a,i)=>({'@type':'ListItem',position:i+1,name:a.title,url:site+a.path}))}
    else{
      const products=c.gear.map(product),[first]=products
-     if((!first&&!['roller','straps'].includes(c.slug))||products.some(p=>!p)||notice!==packing.ad||!product('bag').option.includes('51 ×')||!product('pad').option.includes('40cm'))throw Error('규격 또는 고지 확인')
+     if((!first&&c.slug!=='straps')||products.some(p=>!p)||notice!==packing.ad||!product('bag').option.includes('51 ×')||!product('pad').option.includes('40cm'))throw Error('규격 또는 고지 확인')
      const [key,sec]=clips[c.slug]||[],movie=product(key)
      const chapter=movie?.chapters.find(([t])=>t===sec)
      if(products.length&&(!chapter||!movie.videos[0]?.[2].startsWith('watch?')||!products.includes(movie)))throw Error('영상 구간 확인 '+key)
@@ -77,6 +77,15 @@ export function journal({items,asset,href,site,live,preview,icon,play,external,y
      const lengths=c.slug==='roller'?`<figure class="lengths"><figcaption>멜킨 원형 폼롤러 길이 비교</figcaption>
        ${c.sizes.map(row=>`<div><a href="${esc(row.url)}" ${external}>${esc(row.model)} ${icon('out')}</a>
        ${row.lengths.map(n=>`<span><meter aria-hidden="true" min="0" max="91" value="${n}"></meter>${n}cm</span>`).join('')}</div>`).join('')}</figure>`:''
+     const ends=c.slug==='roller'?`<figure class="roller-ends"><figcaption>길이 30cm인 두 폼롤러의 단면</figcaption>
+       <div>${c.ends.map(({model,material,diameter})=>{
+         const r=diameter*5
+         return `<div><svg aria-hidden="true" viewBox="0 0 160 160" width="144" height="144">
+           <circle cx="80" cy="80" r="${r}"></circle><path d="M${80-r} 80H${80+r}m-8 -5l8 5 -8 5M${88-r} 75l-8 5 8 5"></path>
+           </svg><strong>지름 ${diameter}cm</strong><span>${esc(model)} · ${esc(material)}</span></div>`
+       }).join('')}</div>
+       <p>멜킨 미니는 피치코랄 1개 판매 옵션, 블랙롤은 STANDARD HYROX 기준이에요. 실제 크기는 아니며 같은 비율로 그렸어요.</p></figure>`:''
+     const storage=c.slug==='roller'?`<nav class="roller-back" aria-label="둘 곳에 맞춰 다시 비교하기"><a data-jump href="#faq1">가방 입구 확인하기 ${icon('arrow')}</a><a data-jump href="#faq3">선반 길이 확인하기 ${icon('arrow')}</a></nav>`:''
      const bandTable=c.bands?`<div class="band-table"><table>
        <caption>풀업밴드 색상과 폭 비교</caption>
        <thead><tr><th scope="col">모델과 색상</th><th scope="col">단계</th><th scope="col">밴드 폭</th></tr></thead>
@@ -100,7 +109,7 @@ export function journal({items,asset,href,site,live,preview,icon,play,external,y
        const compare=i===at?`<a class="calc-link" data-nav href="${dest(find(to),'faq'+question)}"><span>${esc(caption)}</span>${icon('arrow')}</a>`:''
        const demo=movie&&p===movie?`<div class="readlinks"><a href="${esc(clip)}" ${external}>${play} ${stamp}　${esc(chapter[1])}</a></div>`:''
        return `<section id="faq${i}" tabindex="-1"><div class="day"><b>0${i+1}</b>${esc(label)}</div>
-       <h2>${esc(q)}</h2><p><strong>${esc(a)}</strong></p>${demo}${slug==='powerband'?bandTable:''}<p>${paragraph}</p>${isBag&&i===4?sizes:''}${i===0?lengths:''}${tool}${compare}
+       <h2>${esc(q)}</h2><p><strong>${esc(a)}</strong></p>${demo}${slug==='powerband'?bandTable:''}${i===1?ends:''}<p>${c.slug==='roller'?paragraph.replaceAll('9.5cm','<span class="unit">9.5cm</span>'):paragraph}</p>${isBag&&i===4?sizes:''}${i===0?lengths:''}${i===4?storage:''}${tool}${compare}
        ${ref&&!c.bands?.some(row=>row.url===ref[1])?`<div class="readlinks">
        <a class="refnote" href="${esc(ref[1])}" ${external}>${esc(ref[0])} ${icon('out')}</a></div>`:''}
        </section>`
@@ -123,13 +132,13 @@ export function journal({items,asset,href,site,live,preview,icon,play,external,y
    if(preview)return {route,main}
    const html=`<!doctype html><html lang="ko" class="detail reading"><head>
    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-   ${analyticsTag}<meta http-equiv="x-dns-prefetch-control" content="off"><title>${esc(title)}</title>
+   <meta http-equiv="x-dns-prefetch-control" content="off"><title>${esc(title)}</title>
    <meta name="description" content="${esc(c.description)}">
    <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(c.description)}">
    <meta property="og:type" content="${isHub?'website':'article'}"><meta property="og:locale" content="ko_KR">
    ${live?`<link rel="canonical" href="${canonical}">${verification}<meta property="og:url" content="${canonical}"><meta property="og:image" content="${og}"><script type="application/ld+json">${json(data)}</script>`:'<meta name="robots" content="noindex,nofollow">'}
    <link rel="icon" href="${asset('assets/mark.svg')}"><link rel="stylesheet" href="${asset('style.css')}"><link rel="stylesheet" href="${asset('packing.css')}"></head>
-   <body id="top">${header(true)}<main class="wrap">${main}</main><footer class="wrap"><b>© 장비빨</b>${preferences}<a href="#top">맨 위로 ↑</a></footer>
+   <body id="top">${header(true)}<main class="wrap">${main}</main><footer class="wrap"><b>© 장비빨</b><a href="#top">맨 위로 ↑</a></footer>
    <script src="${asset('reading.js')}"></script></body></html>`
    return {path:c.path,html,modified:isHub?posts.map(p=>p.modified||p.published||p.written).sort().at(-1):c.modified||c.published||c.written}
  }

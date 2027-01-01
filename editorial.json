@@ -2,7 +2,7 @@
   "home": {
     "datePublished": "2026-12-28",
     "dateModified": "2027-01-01",
-    "digest": "200f56fc1275e4ab8a0077acb8db9f90d959d6ab1e5424513aea64adf5794e5f"
+    "digest": "8aee4d978d28c5d1eaabbac102df12deb13b4929904cb5cc150c4c5567e82b28"
   },
   "ankle": {
     "datePublished": "2026-12-28",
@@ -52,11 +52,16 @@
   "bag": {
     "datePublished": "2026-12-30",
     "dateModified": "2027-01-01",
-    "digest": "6d70bfb7d0b3869a94e21baea9b7358eef5b7af06132ebaee907e3c4b04dcc72"
+    "digest": "1cf158594e53f95122af406cee4e858de78e6dad0efd41139528ccf087c5817a"
   },
   "armblaster": {
     "datePublished": "2026-12-31",
     "dateModified": "2026-12-31",
     "digest": "f510b6049fd1b70f4ab47b9af3f27c704c119172654fb8dc987d5cfcdb2f07b0"
+  },
+  "roller": {
+    "datePublished": "2027-01-01",
+    "dateModified": "2027-01-01",
+    "digest": "160b5e66aa0df1318ddc9f4dcacae88f924fd99cd441559173fd51d2fa70b153"
   }
 }

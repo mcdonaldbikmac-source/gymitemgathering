@@ -218,3 +218,17 @@
 .band-table tr:last-child i{background:linear-gradient(90deg,#c02784 50%,#7131a8 50%)}
 .read .band-table p{font-size:14px;line-height:1.6;color:#425472;margin:12px 0 0}
 @media(max-width:500px){.band-table{padding:12px}.band-table table{font-size:14px}.band-table th+th,.band-table td{padding-left:5px}.band-table small,.band-table span,.band-table thead{font-size:13px}.band-table a{max-width:130px;line-height:1.35}}
+.roller-ends{margin:16px 0;padding:16px;color:var(--n);background:#eef4ff;border-radius:12px}
+.roller-ends figcaption{font-size:17px;font-weight:800}
+.roller-ends>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin:12px auto;text-align:center}
+.roller-ends svg{display:block;width:min(100%,144px);height:auto;margin:0 auto 6px;fill:#ff9985;stroke:var(--n);stroke-width:2.5}
+.roller-ends>div>div+div svg{fill:#9ec6ff}
+.roller-ends path{fill:none;stroke-linejoin:round}
+.roller-ends strong,.roller-ends span{display:block;line-height:1.45}
+.roller-ends strong{font-size:18px;font-variant-numeric:tabular-nums}
+.roller-ends span,.read .roller-ends p{font-size:14px}
+.roller-back{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.roller-back a{background:#edf3ff;border-radius:8px;display:inline-flex;align-items:center;min-height:44px;gap:8px;padding:8px 12px;font-size:15px;font-weight:750;color:var(--blue)}
+.roller-back a:hover,.roller-back a:focus-visible{text-decoration:underline}
+.roller-back .icon{width:16px;height:16px;transform:rotate(-90deg)}
+@media(max-width:375px){.roller-ends{padding:12px}.roller-ends span{font-size:13px}.roller-ends strong{font-size:16px}}

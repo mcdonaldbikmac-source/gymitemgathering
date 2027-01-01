@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="380" viewBox="0 0 360 285">
+<title>피치코랄 미니 폼롤러와 같은 길이의 자를 나란히 놓은 그림</title>
+<defs>
+ <linearGradient id="body" x2="0" y2="1"><stop stop-color="#e96355"/><stop offset=".16" stop-color="#ffb09a"/><stop offset=".34" stop-color="#ff9881"/><stop offset=".62" stop-color="#fb836f"/><stop offset=".93" stop-color="#c54c49"/><stop offset="1" stop-color="#e36858"/></linearGradient>
+ <linearGradient id="cap" x2=".55" y2="1"><stop stop-color="#ffae94"/><stop offset="1" stop-color="#db6254"/></linearGradient>
+ <pattern id="dots" width="9" height="7" patternUnits="userSpaceOnUse"><path d="M2 2h.5m3.8 3.5h.5" stroke="#7a3734" stroke-width="1.5" stroke-linecap="round" opacity=".4"/></pattern>
+ <pattern id="ruler" x="45" width="42" height="19" patternUnits="userSpaceOnUse"><path d="M1 0v12m8.4 -12v6m8.4 -6v6m8.4 -6v6m8.4 -6v6" stroke="#101830" stroke-width="1.7"/></pattern>
+</defs>
+<ellipse cx="177" cy="240" rx="128" ry="11" fill="#263249" opacity=".14"/>
+<g transform="rotate(-22 180 142)" stroke="#101830" stroke-width="4.5" stroke-linejoin="round">
+ <path d="M52 75h252v86H52a16 43 0 0 1 0 -86" fill="url(#body)"/>
+ <path d="M52 75h252v86H52a16 43 0 0 1 0 -86" fill="url(#dots)" stroke="none"/>
+ <path d="M47 89h158m12 0h17" fill="none" stroke="#ffdbc6" stroke-width="4" stroke-linecap="round"/>
+ <ellipse cx="304" cy="118" rx="16" ry="43" fill="url(#cap)"/>
+ <ellipse cx="304" cy="118" rx="12" ry="37" fill="url(#dots)" stroke="#ffb8a3" stroke-width="2.5"/>
+ <g transform="translate(6 184)"><rect x="44" width="254" height="19" rx="2" fill="#ffda49" stroke-width="3"/><rect x="45" width="252" height="19" fill="url(#ruler)" stroke="none"/></g>
+</g>
+</svg>
