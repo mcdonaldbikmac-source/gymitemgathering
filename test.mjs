@@ -44,7 +44,7 @@ try{
    assert.doesNotMatch(html(route+'index.html'),/(?:src|srcset|href)="[^"]*Photo\./)
  }
  const blog='blog/packing/index.html'
- const slugs=['curl','beginner','packing','shared','homegym','shaker','hipthrust','pullup','roller']
+ const slugs=['curl','beginner','packing','shared','homegym','shaker','hipthrust','pullup','roller','straps']
  const blogRoutes=['/blog/',...slugs.map(s=>'/blog/'+s+'/')]
  const hub=html('blog/index.html')
  assert.equal((hub.match(/class="browse"/g)||[]).length,slugs.length)
@@ -194,13 +194,18 @@ try{
    assert.equal(ld.dateCreated,c.written)
    assert.equal(ld.description,c.description)
    assert.equal(ld['@type'],'BlogPosting')
-   assert.equal(page.split(disclosure).length,slug==="roller"?1:2)
+   const independent=['roller','straps'].includes(slug)
+   assert.equal(page.split(disclosure).length,independent?1:2)
    assert.equal(c.sections.length,5)
    assert(page.includes('class="next-guide" data-nav href="/blog/')&&!page.includes('class="next-guide" data-nav href="'+path+'"'))
    assert.equal(ld.dateModified,c.modified)
    assert.equal(ld.datePublished,c.published)
    assert(html('sitemap.xml').includes('<loc>'+url+path+'</loc><lastmod>'+(c.modified||c.published||c.written)+'</lastmod>'))
-   if(slug==='roller'){
+   if(slug==='straps'){
+     assert(!page.includes('class="quick"')&&!page.includes('link.coupang.com')&&ld.citation.length===5)
+     assert(c.sections.every(s=>s.source&&ld.citation.includes(s.source[1])))
+     assert(page.includes('href="/blog/pullup/"'))
+   }else if(slug==='roller'){
      assert(!page.includes('class="quick"')&&!page.includes('link.coupang.com')&&ld.citation.length===4)
      assert.equal((page.match(/<meter /g)||[]).length,6)
    }else assert(page.indexOf('id="faq4"')<page.indexOf('class="quick"'))
@@ -219,8 +224,15 @@ try{
        assert(ld.citation.includes(items.find(p=>p.slug===s.slug).reference))
      }
    }
+   if(slug==='pullup'){
+     const table=page.split('id="faq3"')[1].split('</section>')[0]
+     assert(table.includes('<caption>풀업밴드 색상과 폭 비교</caption>')&&table.includes(c.bandNote))
+     assert.deepEqual(c.bands.map(x=>[x.color,x.level,x.width]),[['초록','3번','약 28.7mm'],['초록','4번','약 44.5mm'],['마젠타와 퍼플','4단계','28mm']])
+     for(const b of c.bands)assert(ld.citation.includes(b.url)&&[b.model,b.color,b.level,b.width,b.inch].every(x=>table.includes(x)))
+     assert(page.includes('href="/blog/straps/#faq1"')&&page.includes('href="#faq3">색상과 폭 비교'))
+   }
    for(const ref of ld.citation)assert(page.includes('href="'+ref.replaceAll('&','&amp;')+'"'))
-   assert.equal(ld.citation.filter(x=>x.includes('youtube.com/watch?')).length,slug==='roller'?0:1)
+   assert.equal(ld.citation.filter(x=>x.includes('youtube.com/watch?')).length,independent?0:1)
  }
  assert.equal(seenQuestions.size,slugs.length*5)
  console.log('블로그 목록과 글',slugs.length,'편, 문답',seenQuestions.size,'개, 대표 주소, 출처와 영상 연결 확인')
@@ -290,7 +302,7 @@ try{
      }
      const articles=[...visible.matchAll(/data-words="([^"]+)" data-gear="[^"]*" href="([^"]+)">([^<]+)/g)]
      assert.equal(articles.length,slugs.length)
-     for(const [query,path] of [['헬스가방 추천','packing'],['풀업밴드 추천','pullup'],['헬스용품',''],['25L','packing'],['나이키 더플백 XS','packing'],['나이키더플백XS','packing'],['풀업밴드 사용법','pullup'],['폼롤러 사이즈','roller'],['EPP 폼 롤러','roller']]){
+     for(const [query,path] of [['헬스가방 추천','packing'],['풀업밴드 추천','pullup'],['헬스용품',''],['25L','packing'],['나이키 더플백 XS','packing'],['나이키더플백XS','packing'],['풀업밴드 사용법','pullup'],['헬스 스트랩','straps'],['랫풀다운 스트랩','straps'],['헬스스트랩 추천','straps'],['초록색 풀업밴드','pullup'],['폼롤러 사이즈','roller'],['EPP 폼 롤러','roller']]){
        const hits=articles.filter(([,tags,,title])=>terms(query).every(w=>(tags+title).toLowerCase().replace(/\s/g,'').includes(w)))
        assert(path?hits.some(m=>m[2]==='/blog/'+path+'/'):hits.length===slugs.length,query)
      }

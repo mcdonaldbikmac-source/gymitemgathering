@@ -26,7 +26,7 @@
  const clean=s=>s.normalize('NFC').toLowerCase().replace(/\s/g,'')
  const index=cards.map(a=>clean(a.dataset.search))
  const matches=home.querySelector('.matches')
- const articles=[...matches.querySelectorAll('a')].map(a=>({a,text:clean(a.textContent+a.dataset.words),gear:a.dataset.gear.split(' ')}))
+ const articles=[...matches.querySelectorAll('a')].map(a=>({a,text:clean(a.textContent+a.dataset.words),groups:a.dataset.groups.split('|'),gear:a.dataset.gear.split(' ')}))
  let cat='전체',lastCard,homeY=0
  function filter(){
    const raw=input.value.trim()
@@ -41,8 +41,8 @@
    })
    let hits=0
    const searching=!!raw||cat!=='전체'
-   for(const {a,text,gear} of articles){
-     const inGroup=cat==='전체'||cards.some(card=>gear.includes(card.dataset.slug)&&card.dataset.filters.split('|').includes(cat))
+   for(const {a,text,gear,groups} of articles){
+     const inGroup=cat==='전체'||groups.includes(cat)||cards.some(card=>gear.includes(card.dataset.slug)&&card.dataset.filters.split('|').includes(cat))
      a.hidden=!searching||!inGroup||!!byEpisode||!words.every(w=>text.includes(w))
      if(!a.hidden)hits++
    }
